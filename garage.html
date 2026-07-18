@@ -77,29 +77,43 @@
     text-transform: uppercase;
   }
 
-  .card-hero { display: flex; padding: 14px 14px 12px; gap: 12px; align-items: stretch; }
-
+  /* Full-width hero banner image */
   .tank-image {
-    width: 128px; height: 128px; flex-shrink: 0;
-    background: radial-gradient(circle at 30% 20%, rgba(255,255,255,0.05), transparent 60%), var(--bg-panel-raised);
-    border: 1px solid var(--line-etch);
-    border-radius: 6px;
-    display: flex; align-items: center; justify-content: center;
-    position: relative; overflow: hidden;
+    width: 100%;
+    height: 190px;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-panel-raised);
+  }
+  .tank-image img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center 40%;
+    display: block;
+  }
+  .tank-image::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16,18,8,0) 40%, rgba(16,18,8,0.55) 78%, var(--bg-card) 100%);
+    pointer-events: none;
   }
   .tank-image .grid-lines {
     position: absolute; inset: 0;
-    background-image: linear-gradient(var(--line-etch) 1px, transparent 1px), linear-gradient(90deg, var(--line-etch) 1px, transparent 1px);
-    background-size: 16px 16px;
-    opacity: 0.4;
+    background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
   }
-  .tank-image svg { width: 88%; position: relative; z-index: 1; }
 
-  .tank-headline { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .headline-overlay {
+    position: absolute;
+    left: 14px; right: 14px; bottom: 10px;
+    z-index: 2;
+  }
 
   .rarity-chip {
-    display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
-    background: color-mix(in srgb, var(--rarity-color) 18%, transparent);
+    display: inline-flex; align-items: center; gap: 5px;
+    background: color-mix(in srgb, var(--rarity-color) 22%, rgba(16,18,8,0.7));
+    backdrop-filter: blur(2px);
     border: 1px solid var(--rarity-color);
     color: var(--rarity-color);
     font-family: 'Rajdhani', sans-serif;
@@ -108,10 +122,17 @@
   }
   .rarity-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rarity-color); box-shadow: 0 0 5px var(--rarity-color); }
 
-  .tank-name { font-family: 'Rajdhani', sans-serif; font-size: 25px; font-weight: 700; line-height: 1.1; letter-spacing: 0.01em; }
-  .tank-class { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; margin-bottom: auto; }
+  .tank-name {
+    font-family: 'Rajdhani', sans-serif; font-size: 30px; font-weight: 700; line-height: 1;
+    letter-spacing: 0.01em;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+  }
+  .tank-class {
+    font-size: 12px; color: var(--text-secondary); margin-top: 3px;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  }
 
-  .lvl-mini { margin-top: 8px; }
+  .lvl-mini { padding: 10px 14px 0; }
   .lvl-mini-row { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-secondary); margin-bottom: 3px; }
   .xp-bar { height: 5px; background: var(--bg-panel-raised); border-radius: 3px; overflow: hidden; border: 1px solid var(--line-etch); }
   .xp-fill { height: 100%; background: linear-gradient(90deg, var(--field-green), var(--brass)); width: 0%; }
@@ -192,32 +213,18 @@
     <div class="rarity-corner"></div>
     <div class="rarity-corner-label">MK1</div>
 
-    <div class="card-hero">
-      <div class="tank-image">
-        <div class="grid-lines"></div>
-        <svg viewBox="0 0 200 90" xmlns="http://www.w3.org/2000/svg">
-          <rect x="20" y="45" width="160" height="28" rx="3" fill="#4a6670" opacity="0.9"/>
-          <rect x="10" y="60" width="180" height="10" rx="4" fill="#2d3324"/>
-          <circle cx="30" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <circle cx="55" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <circle cx="80" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <circle cx="120" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <circle cx="145" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <circle cx="170" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
-          <rect x="70" y="25" width="70" height="24" rx="3" fill="#5a6b47"/>
-          <rect x="130" y="30" width="65" height="7" rx="2" fill="#3a3f2e"/>
-        </svg>
-      </div>
-
-      <div class="tank-headline">
+    <div class="tank-image">
+      <img src="assets/e100-hero.jpg" alt="E-100">
+      <div class="grid-lines"></div>
+      <div class="headline-overlay">
         <div class="rarity-chip"><span class="dot"></span><span id="rarityLabel">—</span></div>
         <div class="tank-name">—</div>
         <div class="tank-class">—</div>
-        <div class="lvl-mini">
-          <div class="lvl-mini-row"><span>—</span><span>—</span></div>
-          <div class="xp-bar"><div class="xp-fill"></div></div>
-        </div>
       </div>
+    </div>
+    <div class="lvl-mini">
+      <div class="lvl-mini-row"><span>—</span><span>—</span></div>
+      <div class="xp-bar"><div class="xp-fill"></div></div>
     </div>
 
     <div class="stats-strip">
