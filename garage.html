@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Гараж — Прототип v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #101208;
+    --bg-panel: #1b1e14;
+    --bg-panel-raised: #232619;
+    --bg-card: #1e2116;
+    --line-etch: #34382a;
+    --brass: #c9a227;
+    --brass-bright: #f0c840;
+    --field-green: #5a6b47;
+    --rust: #a3452f;
+    --rust-bright: #d8654a;
+    --steel: #4a6670;
+    --steel-bright: #6b93a1;
+    --text-primary: #f0eee2;
+    --text-secondary: #a3a08e;
+    --text-dim: #66634f;
+    --preview-color: #f0c840;
+    --rarity-color: #7cd342;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 520px;
+    margin: 0 auto;
+    background: var(--bg-deep);
+    position: relative;
+  }
+
+  /* ===================== FIXED TOP ===================== */
+  .fixed-top {
+    flex-shrink: 0;
+    background: var(--bg-card);
+    border-bottom: 2px solid var(--rarity-color);
+    position: relative;
+    z-index: 10;
+  }
+
+  .rarity-corner {
+    position: absolute;
+    top: 0; right: 0;
+    width: 0; height: 0;
+    border-style: solid;
+    border-width: 0 56px 56px 0;
+    border-color: transparent var(--rarity-color) transparent transparent;
+    z-index: 2;
+  }
+  .rarity-corner-label {
+    position: absolute;
+    top: 8px; right: 2px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    color: #10120a;
+    transform: rotate(45deg);
+    z-index: 3;
+    text-transform: uppercase;
+  }
+
+  .card-hero { display: flex; padding: 14px 14px 12px; gap: 12px; align-items: stretch; }
+
+  .tank-image {
+    width: 128px; height: 128px; flex-shrink: 0;
+    background: radial-gradient(circle at 30% 20%, rgba(255,255,255,0.05), transparent 60%), var(--bg-panel-raised);
+    border: 1px solid var(--line-etch);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .tank-image .grid-lines {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(var(--line-etch) 1px, transparent 1px), linear-gradient(90deg, var(--line-etch) 1px, transparent 1px);
+    background-size: 16px 16px;
+    opacity: 0.4;
+  }
+  .tank-image svg { width: 88%; position: relative; z-index: 1; }
+
+  .tank-headline { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  .rarity-chip {
+    display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
+    background: color-mix(in srgb, var(--rarity-color) 18%, transparent);
+    border: 1px solid var(--rarity-color);
+    color: var(--rarity-color);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 2px 8px 2px 6px; border-radius: 20px; margin-bottom: 6px;
+  }
+  .rarity-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rarity-color); box-shadow: 0 0 5px var(--rarity-color); }
+
+  .tank-name { font-family: 'Rajdhani', sans-serif; font-size: 25px; font-weight: 700; line-height: 1.1; letter-spacing: 0.01em; }
+  .tank-class { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; margin-bottom: auto; }
+
+  .lvl-mini { margin-top: 8px; }
+  .lvl-mini-row { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-secondary); margin-bottom: 3px; }
+  .xp-bar { height: 5px; background: var(--bg-panel-raised); border-radius: 3px; overflow: hidden; border: 1px solid var(--line-etch); }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, var(--field-green), var(--brass)); width: 0%; }
+
+  .stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line-etch); border-top: 1px solid var(--line-etch); border-bottom: 1px solid var(--line-etch); }
+  .stat-cell { background: var(--bg-card); padding: 8px 10px 9px; position: relative; overflow: hidden; }
+  .stat-cell-label { display: flex; align-items: center; gap: 5px; font-size: 9.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; font-family: 'JetBrains Mono', monospace; }
+  .stat-cell-value { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--text-primary); transition: color 0.2s; }
+  .stat-cell-value.preview { color: var(--preview-color); text-shadow: 0 0 8px rgba(240,200,64,0.4); }
+  .stat-cell-value .unit { font-size: 11px; font-weight: 400; color: var(--text-dim); }
+
+  .points-strip { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--bg-panel-raised); }
+  .points-strip-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+  .points-strip-num { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--brass-bright); font-size: 15px; }
+  .deploy-mini-btn { padding: 7px 16px; background: var(--field-green); border: none; color: #fff; font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 5px; }
+
+  /* ===================== SCROLLABLE ===================== */
+  .scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 12px 100px; }
+  .scroll-hint { text-align: center; font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-bottom: 12px; letter-spacing: 0.05em; }
+
+  .branch { background: var(--bg-panel); border: 1px solid var(--line-etch); border-radius: 8px; padding: 14px 12px; margin-bottom: 12px; }
+  .branch-header { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .branch-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+  .branch.attack .branch-icon { background: rgba(163,69,47,0.22); color: var(--rust-bright); }
+  .branch.defense .branch-icon { background: rgba(74,102,112,0.25); color: var(--steel-bright); }
+  .branch.mobility .branch-icon { background: rgba(90,107,71,0.28); color: #9fd67f; }
+
+  .branch-title { font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .branch.attack .branch-title { color: var(--rust-bright); }
+  .branch.defense .branch-title { color: var(--steel-bright); }
+  .branch.mobility .branch-title { color: #9fd67f; }
+
+  .branch-sub { font-size: 10.5px; color: var(--text-dim); margin-bottom: 10px; font-family: 'JetBrains Mono', monospace; margin-left: 32px; }
+
+  .node { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 6px; margin-bottom: 3px; transition: background 0.15s; cursor: pointer; }
+  .node.locked { opacity: 0.4; cursor: not-allowed; }
+
+  .node-rivet { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--line-etch); background: var(--bg-deep); display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--text-dim); flex-shrink: 0; transition: all 0.2s; }
+  .node.allocated .node-rivet { border-color: var(--brass); background: radial-gradient(circle, var(--brass) 0%, #8a6d1a 100%); color: #1a1500; box-shadow: 0 0 8px rgba(201,162,39,0.5); }
+  .node.pending .node-rivet { border-color: var(--preview-color); border-style: dashed; background: radial-gradient(circle, rgba(240,200,64,0.35) 0%, transparent 100%); color: var(--preview-color); box-shadow: 0 0 10px rgba(240,200,64,0.5); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 6px rgba(240,200,64,0.4); } 50% { box-shadow: 0 0 14px rgba(240,200,64,0.8); } }
+  .node.ult .node-rivet { width: 36px; height: 36px; border-color: #b56ee0; }
+  .node.ult.allocated .node-rivet { background: radial-gradient(circle, #b56ee0 0%, #6a3d80 100%); box-shadow: 0 0 12px rgba(181,110,224,0.7); }
+
+  .node-info { flex: 1; min-width: 0; }
+  .node-name { font-size: 13px; font-weight: 600; color: var(--text-primary); line-height: 1.3; }
+  .node.locked .node-name { color: var(--text-dim); }
+  .node-desc { font-size: 11px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
+
+  .node-cost { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--brass); flex-shrink: 0; min-width: 24px; text-align: right; }
+  .node.ult .node-cost { color: #b56ee0; }
+  .node.locked .node-cost { color: var(--text-dim); }
+
+  .lock-note { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-etch); font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-left: 4px; }
+
+  /* ===================== APPLY BAR ===================== */
+  .apply-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; max-width: 520px; margin: 0 auto;
+    background: var(--bg-panel-raised); border-top: 1px solid var(--brass);
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    transform: translateY(100%); transition: transform 0.25s ease; z-index: 20;
+    box-shadow: 0 -6px 24px rgba(0,0,0,0.5);
+  }
+  .apply-bar.visible { transform: translateY(0); }
+  .apply-info { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-secondary); }
+  .apply-info b { color: var(--preview-color); font-size: 14px; }
+  .apply-actions { display: flex; gap: 8px; }
+  .cancel-btn { padding: 10px 14px; background: transparent; border: 1px solid var(--line-etch); color: var(--text-secondary); font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; border-radius: 6px; text-transform: uppercase; }
+  .apply-btn { padding: 10px 20px; background: var(--brass); border: none; color: #1a1500; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.02em; box-shadow: 0 0 12px rgba(201,162,39,0.4); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===== FIXED TOP: filled by ui-garage.js via renderHeader/renderStats ===== -->
+  <div class="fixed-top" id="fixedTop">
+    <div class="rarity-corner"></div>
+    <div class="rarity-corner-label">MK1</div>
+
+    <div class="card-hero">
+      <div class="tank-image">
+        <div class="grid-lines"></div>
+        <svg viewBox="0 0 200 90" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="45" width="160" height="28" rx="3" fill="#4a6670" opacity="0.9"/>
+          <rect x="10" y="60" width="180" height="10" rx="4" fill="#2d3324"/>
+          <circle cx="30" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <circle cx="55" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <circle cx="80" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <circle cx="120" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <circle cx="145" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <circle cx="170" cy="70" r="8" fill="#101208" stroke="#5a6b47" stroke-width="2"/>
+          <rect x="70" y="25" width="70" height="24" rx="3" fill="#5a6b47"/>
+          <rect x="130" y="30" width="65" height="7" rx="2" fill="#3a3f2e"/>
+        </svg>
+      </div>
+
+      <div class="tank-headline">
+        <div class="rarity-chip"><span class="dot"></span><span id="rarityLabel">—</span></div>
+        <div class="tank-name">—</div>
+        <div class="tank-class">—</div>
+        <div class="lvl-mini">
+          <div class="lvl-mini-row"><span>—</span><span>—</span></div>
+          <div class="xp-bar"><div class="xp-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-strip">
+      <div class="stat-cell"><div class="stat-cell-label">⛨ Броня</div><div class="stat-cell-value" id="stat-armor">—</div></div>
+      <div class="stat-cell"><div class="stat-cell-label">✚ HP</div><div class="stat-cell-value" id="stat-hp">—</div></div>
+      <div class="stat-cell"><div class="stat-cell-label">⚔ Урон</div><div class="stat-cell-value" id="stat-damage">—</div></div>
+      <div class="stat-cell"><div class="stat-cell-label">◎ Пробитие</div><div class="stat-cell-value" id="stat-pen">—</div></div>
+      <div class="stat-cell"><div class="stat-cell-label">➤ Скорость</div><div class="stat-cell-value" id="stat-speed">—</div></div>
+      <div class="stat-cell"><div class="stat-cell-label">◉ Точность</div><div class="stat-cell-value" id="stat-accuracy">—</div></div>
+    </div>
+
+    <div class="points-strip">
+      <div class="points-strip-label">Очки талантов: <span class="points-strip-num" id="pointsLeft">—</span></div>
+      <button class="deploy-mini-btn">В бой</button>
+    </div>
+  </div>
+
+  <!-- ===== SCROLLABLE: filled by ui-garage.js via renderTree ===== -->
+  <div class="scroll-area" id="scrollArea">
+    <div class="scroll-hint">↓ ДЕРЕВО ТАЛАНТОВ ↓</div>
+  </div>
+
+  <div class="apply-bar" id="applyBar">
+    <div class="apply-info">Выбрано узлов: <b id="pendingCount">0</b> · очков: <b id="pendingPoints">0</b></div>
+    <div class="apply-actions">
+      <button class="cancel-btn" onclick="cancelPending()">Отмена</button>
+      <button class="apply-btn" onclick="applyPending()">Применить</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="src/data.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ui-garage.js"></script>
+</body>
+</html>
