@@ -3,23 +3,28 @@
 // Чистые данные: статы танков, узлы дерева талантов.
 // Никакой логики подсчёта и никакого DOM здесь быть не должно.
 //
-// СТРУКТУРА ДЕРЕВА (v3):
-// Каждая ветка — это список "рядов" (rows). Ряд бывает двух типов:
-//   - type: "single"  → один повторяемый узел (как раньше, ranks/maxRanks)
-//   - type: "choice"   → 2 взаимоисключающих узла. Игрок вкладывает
-//                         ranks только в ОДИН из options; как только у
-//                         одного options.ranks > 0, второй блокируется
-//                         до сброса всей ветки.
+// СТРУКТУРА ДЕРЕВА (v4):
+// Каждая ветка — список "рядов" (rows). Ряд бывает двух типов:
+//   - type: "single" → один повторяемый узел (ranks/maxRanks)
+//   - type: "choice"  → 2 взаимоисключающих узла (options)
 //
-// Узлы с amountPerRank (массив) вместо amount — это узлы с падающей
-// отдачей: 1-й ранг даёт amountPerRank[0], 2-й — amountPerRank[1] и
-// т.д. Нужен для точности, чтобы не давать дешёвые 100% через 2-3 очка.
+// КЛЮЧЕВОЕ ПОЛЕ v4: conditional
+//   conditional: false (или отсутствует) → пассивный бонус, ВСЕГДА
+//     активен, попадает в основные статы наверху карточки.
+//   conditional: true → бонус срабатывает только при определённом
+//     условии боя (сближение, против конкретного класса цели,
+//     при отступлении и т.д.). НЕ попадает в основные статы —
+//     показывается отдельным списком "условных эффектов" под
+//     карточкой, чтобы игрок не путал потенциальный бонус с
+//     гарантированным.
+//   condition: текстовое описание условия (для отображения в UI)
+//
+// Узлы с amountPerRank (массив) вместо amount — падающая отдача:
+// 1-й ранг даёт amountPerRank[0], 2-й — amountPerRank[1] и т.д.
 //
 // Потолок повторов (maxRanks) по цене узла:
-//   cost 1 → maxRanks 5
-//   cost 2 → maxRanks 8
-//   cost 3 → maxRanks 10
-//   ульта (cost 10) → maxRanks 1 (разовая)
+//   cost 1 → maxRanks 5, cost 2 → maxRanks 8, cost 3 → maxRanks 10
+//   ульта (cost 10) → maxRanks 1 (разовая, всегда conditional)
 // ============================================================
 
 function maxRanksForCost(cost) {
@@ -55,71 +60,71 @@ const TANKS = {
     talentTree: {
       attack: [
         { type: "single",
-          node: { id: "atk1", name: "Усиленный снаряд", descPerRank: "+5 урона", cost: 1, stat: "damage", amount: 5, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "atk1", name: "Усиленный снаряд", descPerRank: "+5 урона", cost: 1, stat: "damage", amount: 5, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "single",
-          node: { id: "atk2", name: "Заточка ствола", descPerRank: "+3 пробития", cost: 1, stat: "pen", amount: 3, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "atk2", name: "Заточка ствола", descPerRank: "+3 пробития", cost: 1, stat: "pen", amount: 3, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "choice",
           options: [
-            { id: "atk3a", name: "Бронебойный сердечник", descPerRank: "+6 пробития против тяжёлой брони, −1 скорость", cost: 2, stat: "pen", amount: 6, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "vs-heavy" },
-            { id: "atk3b", name: "Осколочный заряд", descPerRank: "+7 урона против лёгкой брони", cost: 2, stat: "damage", amount: 7, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "vs-light" }
+            { id: "atk3a", name: "Бронебойный сердечник", descPerRank: "+6 пробития против тяжёлых танков, −1 скорость", cost: 2, stat: "pen", amount: 6, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "vs-heavy", conditional: true, condition: "против тяжёлых танков" },
+            { id: "atk3b", name: "Осколочный заряд", descPerRank: "+7 урона против средних танков и ПТ", cost: 2, stat: "damage", amount: 7, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "vs-light", conditional: true, condition: "против средних танков и ПТ" }
           ]
         },
         { type: "choice",
           options: [
-            { id: "atk4a", name: "Прицельный расчёт", descPerRank: "+4 урона на сближении", cost: 3, stat: "damage", amount: 4, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "aggro" },
-            { id: "atk4b", name: "Разрывной снаряд", descPerRank: "+3 урона, шанс задеть второй ход", cost: 3, stat: "damage", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "sustain" }
+            { id: "atk4a", name: "Прицельный расчёт", descPerRank: "+4 урона на сближении", cost: 3, stat: "damage", amount: 4, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "aggro", conditional: true, condition: "при сближении" },
+            { id: "atk4b", name: "Разрывной снаряд", descPerRank: "+3 урона, шанс задеть второй ход", cost: 3, stat: "damage", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "sustain", conditional: true, condition: "шанс на доп. попадание" }
           ]
         },
         { type: "single",
-          node: { id: "atk_ult", name: "Таранный удар", descPerRank: "Ульта: ×2 урон при сближении", cost: 10, stat: "damage", amount: 32, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
+          node: { id: "atk_ult", name: "Таранный удар", descPerRank: "Ульта: ×2 урон при сближении", cost: 10, stat: "damage", amount: 32, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true, conditional: true, condition: "×2 урон при сближении" }
         }
       ],
       defense: [
         { type: "single",
-          node: { id: "def1", name: "Литая плита", descPerRank: "+15 брони", cost: 1, stat: "armor", amount: 15, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "def1", name: "Литая плита", descPerRank: "+15 брони", cost: 1, stat: "armor", amount: 15, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "single",
-          node: { id: "def2", name: "Усиленный корпус", descPerRank: "+40 HP", cost: 1, stat: "hp", amount: 40, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "def2", name: "Усиленный корпус", descPerRank: "+40 HP", cost: 1, stat: "hp", amount: 40, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "choice",
           options: [
-            { id: "def3a", name: "Экранирование", descPerRank: "+20 брони, −1 скорость", cost: 2, stat: "armor", amount: 20, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "stalwart" },
-            { id: "def3b", name: "Рикошет", descPerRank: "+4% шанс полностью избежать урона", cost: 2, stat: "dodge", amount: 4, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "gambler" }
+            { id: "def3a", name: "Экранирование", descPerRank: "+20 брони, −1 скорость", cost: 2, stat: "armor", amount: 20, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "stalwart", conditional: false },
+            { id: "def3b", name: "Рикошет", descPerRank: "+4% шанс полностью избежать урона", cost: 2, stat: "dodge", amount: 4, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), tag: "gambler", conditional: true, condition: "шанс избежать урона" }
           ]
         },
         { type: "choice",
           options: [
-            { id: "def4a", name: "Стойкость", descPerRank: "−2% получаемого урона", cost: 3, stat: "damageReduction", amount: 2, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "stalwart" },
-            { id: "def4b", name: "Контратака", descPerRank: "+3 урона ответным огнём при получении удара в защите", cost: 3, stat: "counterDamage", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "punish" }
+            { id: "def4a", name: "Стойкость", descPerRank: "−2% получаемого урона", cost: 3, stat: "damageReduction", amount: 2, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "stalwart", conditional: false },
+            { id: "def4b", name: "Контратака", descPerRank: "+3 урона ответным огнём при получении удара в защите", cost: 3, stat: "counterDamage", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "punish", conditional: true, condition: "в ответ на удар в защите" }
           ]
         },
         { type: "single",
-          node: { id: "def_ult", name: "Несокрушимый", descPerRank: "Ульта: иммунитет к крит. урону 2 хода", cost: 10, stat: "hp", amount: 150, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
+          node: { id: "def_ult", name: "Несокрушимый", descPerRank: "Ульта: иммунитет к крит. урону 2 хода", cost: 10, stat: "hp", amount: 150, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true, conditional: true, condition: "иммунитет к криту на 2 хода" }
         }
       ],
       mobility: [
         { type: "single",
-          node: { id: "mob1", name: "Форсаж двигателя", descPerRank: "+2 скорости", cost: 1, stat: "speed", amount: 2, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "mob1", name: "Форсаж двигателя", descPerRank: "+2 скорости", cost: 1, stat: "speed", amount: 2, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "single",
-          node: { id: "mob2", name: "Стабилизатор", descPerRank: "точность (падающая отдача)", cost: 1, stat: "accuracy", amountPerRank: [3, 2, 1, 1, 1], tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) }
+          node: { id: "mob2", name: "Стабилизатор", descPerRank: "точность (падающая отдача)", cost: 1, stat: "accuracy", amountPerRank: [3, 2, 1, 1, 1], tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "choice",
           options: [
-            { id: "mob3a", name: "Облегчённые траки", descPerRank: "+4 скорости, −10 брони", cost: 2, stat: "speed", amount: 4, stat2: "armor", amount2: -10, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "kiter" },
-            { id: "mob3b", name: "Разведка", descPerRank: "+3 к инициативе (доп. бонус сверх скорости в бою)", cost: 2, stat: "initiative", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "scout" }
+            { id: "mob3a", name: "Облегчённые траки", descPerRank: "+4 скорости, −10 брони", cost: 2, stat: "speed", amount: 4, stat2: "armor", amount2: -10, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "kiter", conditional: false },
+            { id: "mob3b", name: "Разведка", descPerRank: "+3 к инициативе (доп. бонус сверх скорости в бою)", cost: 2, stat: "initiative", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "scout", conditional: false }
           ]
         },
         { type: "choice",
           options: [
-            { id: "mob4a", name: "Манёвренность", descPerRank: "+1% точности при сближении", cost: 3, stat: "accuracy", amount: 1, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "dancer" },
-            { id: "mob4b", name: "Форсированный отход", descPerRank: "Убирает дебаф урона при отступлении (25% за ранг)", cost: 3, stat: "retreatPenaltyReduction", amount: 25, tierRequired: "blue", ranks: 0, maxRanks: 4, tag: "kiter" }
+            { id: "mob4a", name: "Манёвренность", descPerRank: "+1% точности при сближении", cost: 3, stat: "accuracy", amount: 1, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3), tag: "dancer", conditional: true, condition: "при сближении" },
+            { id: "mob4b", name: "Форсированный отход", descPerRank: "Убирает дебаф урона при отступлении (25% за ранг)", cost: 3, stat: "retreatPenaltyReduction", amount: 25, tierRequired: "blue", ranks: 0, maxRanks: 4, tag: "kiter", conditional: true, condition: "при отступлении" }
           ]
         },
         { type: "single",
-          node: { id: "mob_ult", name: "Рывок", descPerRank: "Ульта: сближение без потери хода", cost: 10, stat: "speed", amount: 10, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
+          node: { id: "mob_ult", name: "Рывок", descPerRank: "Ульта: сближение без потери хода", cost: 10, stat: "speed", amount: 10, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true, conditional: true, condition: "сближение без потери хода" }
         }
       ]
     }

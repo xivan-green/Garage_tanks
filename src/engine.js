@@ -57,11 +57,14 @@ const Engine = (() => {
     return bonus;
   }
 
+  /** Бонус к ОСНОВНЫМ статам — только пассивные узлы (conditional: false).
+   *  Условные узлы (сближение, против класса и т.д.) сюда не попадают. */
   function sumBonus(tank, pendingDeltas = {}) {
     const bonus = { armor: 0, hp: 0, damage: 0, pen: 0, speed: 0, accuracy: 0,
                      dodge: 0, damageReduction: 0, counterDamage: 0, initiative: 0,
                      retreatPenaltyReduction: 0 };
     allNodes(tank).forEach(node => {
+      if (node.conditional) return; // условные бонусы не входят в основные статы
       const extra = pendingDeltas[node.id] || 0;
       const totalRanks = node.ranks + extra;
       const nb = nodeBonusAtRanks(node, totalRanks);
@@ -70,11 +73,22 @@ const Engine = (() => {
     return bonus;
   }
 
+  /** Список условных эффектов, в которые уже вложены очки — для отдельного блока в UI */
+  function activeConditionalEffects(tank, pendingDeltas = {}) {
+    return allNodes(tank)
+      .filter(n => n.conditional)
+      .map(node => {
+        const extra = pendingDeltas[node.id] || 0;
+        const totalRanks = node.ranks + extra;
+        return { node, totalRanks, hasPending: extra !== 0 };
+      })
+      .filter(entry => entry.totalRanks > 0);
+  }
+
   function committedBonus(tank) {
     return sumBonus(tank, {});
   }
 
-  /** Ограничения по статам: точность не может выйти за 0-100%, остальные не уходят ниже 0 */
   const STAT_CLAMPS = {
     accuracy: { min: 0, max: 100 }
   };
@@ -82,7 +96,19 @@ const Engine = (() => {
   function clampStat(key, value) {
     const clamp = STAT_CLAMPS[key];
     if (clamp) return Math.max(clamp.min, Math.min(clamp.max, value));
-    return Math.max(0, value); // остальные статы не уходят в минус
+    return Math.max(0, value);
+  }
+
+  /** Проверяет, даст ли следующий ранг узла реальный эффект (не упрётся в клампу).
+   *  Только для непассивных статов с ограничением сверху (пока — accuracy). */
+  function wouldHaveEffect(tank, node, pendingDeltas) {
+    if (node.conditional) return true; // условные не клампятся здесь
+    const clamp = STAT_CLAMPS[node.stat];
+    if (!clamp) return true; // нет ограничения — всегда есть эффект
+    const committed = committedBonus(tank);
+    const withPending = sumBonus(tank, pendingDeltas);
+    const currentVal = clampStat(node.stat, tank.baseStats[node.stat] + (withPending[node.stat] || 0));
+    return currentVal < clamp.max;
   }
 
   function computeStats(tank, pendingDeltas = {}) {
@@ -114,9 +140,10 @@ const Engine = (() => {
   function canIncrement(tank, node, pendingDeltas, pendingCostSoFar) {
     if (!isUnlockedForTier(node, tank.rarity)) return false;
     const row = findRow(tank, node.id);
-    if (row && choiceLockedOption(row, node, pendingDeltas)) return false; // другой вариант уже выбран
+    if (row && choiceLockedOption(row, node, pendingDeltas)) return false;
     const currentExtra = pendingDeltas[node.id] || 0;
     if (node.ranks + currentExtra >= node.maxRanks) return false;
+    if (!wouldHaveEffect(tank, node, pendingDeltas)) return false;
     return (tank.talentPointsAvailable - pendingCostSoFar) >= node.cost;
   }
 
@@ -162,7 +189,7 @@ const Engine = (() => {
 
   return {
     allNodes, findRow, spentPoints, sumBonus, committedBonus, computeStats,
-    choiceLockedOption, canIncrement, canDecrement, commitPending,
-    isUnlockedForTier, resetAllTalents, enableDevMode
+    activeConditionalEffects, choiceLockedOption, canIncrement, canDecrement,
+    commitPending, isUnlockedForTier, resetAllTalents, enableDevMode, wouldHaveEffect
   };
 })();

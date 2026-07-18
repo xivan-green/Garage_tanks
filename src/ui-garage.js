@@ -39,6 +39,29 @@
       return sum + (node ? node.cost * pendingDeltas[id] : 0);
     }, 0);
     $('#pointsLeft').textContent = tank.talentPointsAvailable - pendingCost;
+
+    renderConditionalEffects();
+  }
+
+  function renderConditionalEffects() {
+    const box = $('#conditionalEffects');
+    if (!box) return;
+    const effects = Engine.activeConditionalEffects(tank, pendingDeltas);
+    if (effects.length === 0) {
+      box.innerHTML = '';
+      box.classList.remove('visible');
+      return;
+    }
+    box.classList.add('visible');
+    box.innerHTML = `
+      <div class="cond-effects-title">⚡ Условные эффекты (срабатывают в бою)</div>
+      ${effects.map(e => `
+        <div class="cond-effect-row ${e.hasPending ? 'preview' : ''}">
+          <span class="cond-effect-name">${e.node.name}${e.totalRanks > 1 ? ` ×${e.totalRanks}` : ''}</span>
+          <span class="cond-effect-condition">${e.node.condition}</span>
+        </div>
+      `).join('')}
+    `;
   }
 
   function findNode(id) {
@@ -258,7 +281,60 @@
   window.resetTree = resetTree;
   window.toggleDevMode = toggleDevMode;
 
+  function setupStatTapHandlers() {
+    Object.keys(STAT_META).forEach(key => {
+      const cell = document.getElementById('stat-' + key)?.closest('.stat-cell');
+      if (!cell) return;
+      cell.addEventListener('click', () => toggleStatBreakdown(key, cell));
+    });
+  }
+
+  let openBreakdownKey = null;
+
+  function toggleStatBreakdown(key, cell) {
+    const existing = document.getElementById('stat-breakdown-popup');
+    if (existing) existing.remove();
+
+    if (openBreakdownKey === key) {
+      openBreakdownKey = null;
+      return;
+    }
+    openBreakdownKey = key;
+
+    const contributors = Engine.allNodes(tank)
+      .filter(n => !n.conditional && n.stat === key && n.ranks > 0);
+
+    const popup = document.createElement('div');
+    popup.id = 'stat-breakdown-popup';
+    popup.className = 'stat-breakdown-popup';
+
+    if (contributors.length === 0) {
+      popup.innerHTML = `<div class="breakdown-empty">Только базовое значение, таланты не вложены</div>`;
+    } else {
+      popup.innerHTML = contributors.map(n => {
+        const total = n.amountPerRank
+          ? n.amountPerRank.slice(0, n.ranks).reduce((a,b)=>a+b,0)
+          : n.amount * n.ranks;
+        return `<div class="breakdown-row"><span>${n.name} ×${n.ranks}</span><span class="breakdown-val">+${total}</span></div>`;
+      }).join('');
+    }
+
+    cell.appendChild(popup);
+
+    setTimeout(() => {
+      document.addEventListener('click', function closeOnce(e) {
+        if (!cell.contains(e.target)) {
+          const p = document.getElementById('stat-breakdown-popup');
+          if (p) p.remove();
+          openBreakdownKey = null;
+          document.removeEventListener('click', closeOnce);
+        }
+      });
+    }, 0);
+  }
+
   renderHeader();
   renderTree();
   renderStats();
+  setupStatTapHandlers();
 })();

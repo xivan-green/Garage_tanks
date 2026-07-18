@@ -145,6 +145,26 @@
   .stat-cell-value.preview { color: var(--preview-color); text-shadow: 0 0 8px rgba(240,200,64,0.4); }
   .stat-cell-value .unit { font-size: 11px; font-weight: 400; color: var(--text-dim); }
 
+  .conditional-effects { display: none; padding: 0 14px; }
+  .conditional-effects.visible { display: block; padding: 8px 14px; background: rgba(240,200,64,0.05); border-top: 1px dashed var(--line-etch); }
+  .cond-effects-title { font-size: 9.5px; color: var(--preview-color); text-transform: uppercase; letter-spacing: 0.05em; font-family: 'JetBrains Mono', monospace; margin-bottom: 5px; }
+  .cond-effect-row { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0; font-size: 11px; }
+  .cond-effect-row.preview { color: var(--preview-color); }
+  .cond-effect-name { color: var(--text-primary); font-weight: 600; }
+  .cond-effect-condition { color: var(--text-dim); font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+
+  .stat-cell { cursor: pointer; position: relative; }
+  .stat-breakdown-popup {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+    background: var(--bg-panel-raised); border: 1px solid var(--brass);
+    border-radius: 6px; padding: 8px 10px; margin-top: 4px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    min-width: 160px;
+  }
+  .breakdown-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; padding: 3px 0; font-family: 'JetBrains Mono', monospace; }
+  .breakdown-val { color: var(--brass-bright); font-weight: 700; }
+  .breakdown-empty { font-size: 10.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
+
   .points-strip { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: var(--bg-panel-raised); }
   .points-strip-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
   .points-strip-num { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--brass-bright); font-size: 15px; }
@@ -220,16 +240,16 @@
 
   .node-stepper { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .step-btn {
-    width: 26px; height: 26px; border-radius: 5px;
+    width: 36px; height: 36px; border-radius: 7px;
     border: 1px solid var(--line-etch); background: var(--bg-panel-raised);
-    color: var(--text-primary); font-size: 15px; font-weight: 700; line-height: 1;
+    color: var(--text-primary); font-size: 19px; font-weight: 700; line-height: 1;
     display: flex; align-items: center; justify-content: center;
     font-family: 'JetBrains Mono', monospace;
   }
   .step-btn:disabled { opacity: 0.3; }
   .step-btn.step-plus:not(:disabled):active { background: var(--brass); color: #1a1500; }
   .step-btn.step-minus:not(:disabled):active { background: var(--rust); color: #fff; }
-  .step-count { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--preview-color); min-width: 22px; text-align: center; }
+  .step-count { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--preview-color); min-width: 24px; text-align: center; }
 
   .node-cost { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--brass); flex-shrink: 0; min-width: 16px; text-align: right; }
   .node.ult .node-cost { color: #b56ee0; }
@@ -284,6 +304,8 @@
       <div class="stat-cell"><div class="stat-cell-label">⛨ Броня</div><div class="stat-cell-value" id="stat-armor">—</div></div>
       <div class="stat-cell"><div class="stat-cell-label">◉ Точность</div><div class="stat-cell-value" id="stat-accuracy">—</div></div>
     </div>
+
+    <div class="conditional-effects" id="conditionalEffects"></div>
 
     <div class="points-strip">
       <div class="points-strip-label">Очки талантов: <span class="points-strip-num" id="pointsLeft">—</span></div>
