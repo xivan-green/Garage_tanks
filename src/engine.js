@@ -74,13 +74,24 @@ const Engine = (() => {
     return sumBonus(tank, {});
   }
 
+  /** Ограничения по статам: точность не может выйти за 0-100%, остальные не уходят ниже 0 */
+  const STAT_CLAMPS = {
+    accuracy: { min: 0, max: 100 }
+  };
+
+  function clampStat(key, value) {
+    const clamp = STAT_CLAMPS[key];
+    if (clamp) return Math.max(clamp.min, Math.min(clamp.max, value));
+    return Math.max(0, value); // остальные статы не уходят в минус
+  }
+
   function computeStats(tank, pendingDeltas = {}) {
     const committed = committedBonus(tank);
     const withPending = sumBonus(tank, pendingDeltas);
     const result = {};
     Object.keys(tank.baseStats).forEach(key => {
-      const committedVal = tank.baseStats[key] + (committed[key] || 0);
-      const previewVal = tank.baseStats[key] + (withPending[key] || 0);
+      const committedVal = clampStat(key, tank.baseStats[key] + (committed[key] || 0));
+      const previewVal = clampStat(key, tank.baseStats[key] + (withPending[key] || 0));
       result[key] = {
         committed: committedVal,
         preview: previewVal,

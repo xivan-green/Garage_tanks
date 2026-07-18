@@ -109,7 +109,7 @@ const TANKS = {
         { type: "choice",
           options: [
             { id: "mob3a", name: "Облегчённые траки", descPerRank: "+4 скорости, −10 брони", cost: 2, stat: "speed", amount: 4, stat2: "armor", amount2: -10, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "kiter" },
-            { id: "mob3b", name: "Разведка", descPerRank: "+3 инициативы (шанс ходить первым)", cost: 2, stat: "initiative", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "scout" }
+            { id: "mob3b", name: "Разведка", descPerRank: "+3 к инициативе (доп. бонус сверх скорости в бою)", cost: 2, stat: "initiative", amount: 3, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2), tag: "scout" }
           ]
         },
         { type: "choice",
