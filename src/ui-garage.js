@@ -1,12 +1,11 @@
 // ============================================================
 // UI LAYER (garage)
 // Рисует интерфейс, слушает клики. Вся математика — через Engine.
-// Если понадобится поменять вёрстку/стиль — трогаем только этот файл.
 // ============================================================
 
 (() => {
   const tank = TANKS.e100;
-  let pendingDeltas = {}; // nodeId -> сколько доп. рангов отложено (ещё не committed)
+  let pendingDeltas = {};
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -66,11 +65,15 @@
         <div class="branch-sub">${meta.sub}</div>
       `;
 
-      tank.talentTree[branchKey].forEach((node, idx) => {
-        branchDiv.appendChild(buildNodeRow(node, idx));
+      tank.talentTree[branchKey].forEach((row, idx) => {
+        if (row.type === 'single') {
+          branchDiv.appendChild(buildNodeRow(row.node, idx, false));
+        } else if (row.type === 'choice') {
+          branchDiv.appendChild(buildChoiceRow(row, idx));
+        }
       });
 
-      const hasUlt = tank.talentTree[branchKey].some(n => n.isUlt);
+      const hasUlt = tank.talentTree[branchKey].some(r => r.type === 'single' && r.node.isUlt);
       if (hasUlt) {
         const note = document.createElement('div');
         note.className = 'lock-note';
@@ -84,9 +87,22 @@
     refreshAllNodeRows();
   }
 
-  function buildNodeRow(node, idx) {
+  function buildChoiceRow(row, idx) {
+    const wrap = document.createElement('div');
+    wrap.className = 'choice-row';
+    wrap.innerHTML = `<div class="choice-label">Выбери одно ↓</div>`;
+    const optsWrap = document.createElement('div');
+    optsWrap.className = 'choice-options';
+    row.options.forEach(opt => {
+      optsWrap.appendChild(buildNodeRow(opt, idx, true));
+    });
+    wrap.appendChild(optsWrap);
+    return wrap;
+  }
+
+  function buildNodeRow(node, idx, isChoiceOption) {
     const div = document.createElement('div');
-    div.className = 'node';
+    div.className = 'node' + (isChoiceOption ? ' choice-option' : '');
     div.dataset.nodeId = node.id;
 
     div.innerHTML = `
@@ -129,7 +145,13 @@
       if (pendingDeltas[node.id] <= 0) delete pendingDeltas[node.id];
     }
 
-    refreshNodeRow(node);
+    // choice-ряд: обновляем обе опции, т.к. блокировка партнёра могла измениться
+    const row = Engine.findRow(tank, node.id);
+    if (row && row.type === 'choice') {
+      row.options.forEach(refreshNodeRow);
+    } else {
+      refreshNodeRow(node);
+    }
     renderStats();
     renderApplyBar();
   }
@@ -138,7 +160,10 @@
     const row = nodeRowEl(node);
     if (!row) return;
     const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
-    const isLocked = !unlocked;
+    const treeRow = Engine.findRow(tank, node.id);
+    const lockedByChoice = treeRow ? Engine.choiceLockedOption(treeRow, node, pendingDeltas) : null;
+    const isLocked = !unlocked || (!!lockedByChoice && node.ranks === 0 && !(pendingDeltas[node.id] > 0));
+
     const extra = pendingDeltas[node.id] || 0;
     const totalRanks = node.ranks + extra;
     const atCap = totalRanks >= node.maxRanks;
@@ -148,21 +173,21 @@
     row.classList.toggle('pending', extra > 0);
     row.classList.toggle('ult', !!node.isUlt);
     row.classList.toggle('maxed', atCap && !isLocked);
+    row.classList.toggle('choice-locked-out', !!lockedByChoice);
 
     row.querySelector('.node-ranks').textContent = `${totalRanks} / ${node.maxRanks}`;
     row.querySelector('.step-count').textContent = extra > 0 ? `+${extra}` : node.ranks;
 
     const tierMeta = RARITY_META[node.tierRequired];
     const lockEl = row.querySelector('.node-tier-lock');
-    if (isLocked) {
+    if (!unlocked) {
       lockEl.innerHTML = `🔒 требуется <span style="color:${tierMeta.color}">${tierMeta.label.toLowerCase()}</span>`;
-      lockEl.classList.add('is-locked-text');
+    } else if (lockedByChoice) {
+      lockEl.innerHTML = `⛔ выбрано "${lockedByChoice.name}"`;
     } else {
       lockEl.innerHTML = '';
-      lockEl.classList.remove('is-locked-text');
     }
 
-    // Цветной индикатор тира прямо на заклёпке — виден всегда, разблокирован узел или нет
     row.style.setProperty('--tier-dot-color', tierMeta.color);
     row.classList.toggle('tier-blue', node.tierRequired === 'blue');
     row.classList.toggle('tier-purple', node.tierRequired === 'purple');
@@ -212,8 +237,26 @@
     renderApplyBar();
   }
 
+  function resetTree() {
+    if (!confirm('Сбросить все вложенные таланты и вернуть очки?')) return;
+    pendingDeltas = {};
+    Engine.resetAllTalents(tank);
+    refreshAllNodeRows();
+    renderStats();
+    renderApplyBar();
+  }
+
+  function toggleDevMode() {
+    Engine.enableDevMode(tank);
+    renderHeader();
+    refreshAllNodeRows();
+    renderStats();
+  }
+
   window.cancelPending = cancelPending;
   window.applyPending = applyPending;
+  window.resetTree = resetTree;
+  window.toggleDevMode = toggleDevMode;
 
   renderHeader();
   renderTree();

@@ -4,50 +4,83 @@
 // Не трогает DOM, не знает про HTML — можно переиспользовать
 // и в гараже, и в бою.
 //
-// Узлы теперь повторяемые: node.ranks = сколько раз уже вложено
-// (committed), node.maxRanks = потолок. Бонус узла = amount * ranks.
+// Поддерживает два типа рядов дерева:
+//   single: один узел, обычные ranks/maxRanks
+//   choice: 2 взаимоисключающих узла — если один имеет ranks > 0,
+//           второй не может получать новые ranks, пока первый не
+//           сброшен до 0.
 // ============================================================
 
 const Engine = (() => {
 
-  /** Все узлы дерева танка одним плоским списком */
+  /** Все узлы дерева одним плоским списком (разворачивает choice-ряды) */
   function allNodes(tank) {
-    return Object.values(tank.talentTree).flat();
+    const result = [];
+    Object.values(tank.talentTree).forEach(rows => {
+      rows.forEach(row => {
+        if (row.type === 'single') result.push(row.node);
+        else if (row.type === 'choice') row.options.forEach(o => result.push(o));
+      });
+    });
+    return result;
   }
 
-  /** Сколько очков уже потрачено на committed ranks */
+  /** Найти ряд (row), которому принадлежит узел с данным id */
+  function findRow(tank, nodeId) {
+    for (const rows of Object.values(tank.talentTree)) {
+      for (const row of rows) {
+        if (row.type === 'single' && row.node.id === nodeId) return row;
+        if (row.type === 'choice' && row.options.some(o => o.id === nodeId)) return row;
+      }
+    }
+    return null;
+  }
+
   function spentPoints(tank) {
     return allNodes(tank).reduce((sum, n) => sum + n.cost * n.ranks, 0);
   }
 
-  /**
-   * Суммарный бонус от committed ranks + опциональных pending-дельт.
-   * pendingDeltas: Map(nodeId -> дополнительное кол-во рангов, ещё не committed)
-   */
+  /** Бонус одного узла при заданном кол-ве committed ranks + pending extra */
+  function nodeBonusAtRanks(node, totalRanks) {
+    const bonus = {};
+    if (node.amountPerRank) {
+      // падающая отдача: суммируем по таблице, сверх длины таблицы — последнее значение
+      let sum = 0;
+      for (let i = 0; i < totalRanks; i++) {
+        sum += node.amountPerRank[Math.min(i, node.amountPerRank.length - 1)];
+      }
+      if (node.stat) bonus[node.stat] = sum;
+    } else {
+      if (node.stat) bonus[node.stat] = node.amount * totalRanks;
+      if (node.stat2) bonus[node.stat2] = node.amount2 * totalRanks;
+    }
+    return bonus;
+  }
+
   function sumBonus(tank, pendingDeltas = {}) {
-    const bonus = { armor: 0, hp: 0, damage: 0, pen: 0, speed: 0, accuracy: 0 };
+    const bonus = { armor: 0, hp: 0, damage: 0, pen: 0, speed: 0, accuracy: 0,
+                     dodge: 0, damageReduction: 0, counterDamage: 0, initiative: 0,
+                     retreatPenaltyReduction: 0 };
     allNodes(tank).forEach(node => {
       const extra = pendingDeltas[node.id] || 0;
       const totalRanks = node.ranks + extra;
-      if (node.stat) bonus[node.stat] += node.amount * totalRanks;
-      if (node.stat2) bonus[node.stat2] += node.amount2 * totalRanks;
+      const nb = nodeBonusAtRanks(node, totalRanks);
+      Object.keys(nb).forEach(k => { bonus[k] = (bonus[k] || 0) + nb[k]; });
     });
     return bonus;
   }
 
-  /** Committed-only бонус (без pending) — используется как база для preview */
   function committedBonus(tank) {
     return sumBonus(tank, {});
   }
 
-  /** Итоговые статы: committed и preview (committed + pending) */
   function computeStats(tank, pendingDeltas = {}) {
     const committed = committedBonus(tank);
     const withPending = sumBonus(tank, pendingDeltas);
     const result = {};
     Object.keys(tank.baseStats).forEach(key => {
-      const committedVal = tank.baseStats[key] + committed[key];
-      const previewVal = tank.baseStats[key] + withPending[key];
+      const committedVal = tank.baseStats[key] + (committed[key] || 0);
+      const previewVal = tank.baseStats[key] + (withPending[key] || 0);
       result[key] = {
         committed: committedVal,
         preview: previewVal,
@@ -57,21 +90,30 @@ const Engine = (() => {
     return result;
   }
 
-  /** Можно ли добавить ещё один ранг узлу с учётом уже отложенных (pending) очков */
+  /** Есть ли у выбора-ряда уже "запертый" вариант (committed ranks > 0 у другого option) */
+  function choiceLockedOption(row, node, pendingDeltas) {
+    if (row.type !== 'choice') return null;
+    const other = row.options.find(o => o.id !== node.id);
+    if (!other) return null;
+    const otherExtra = pendingDeltas[other.id] || 0;
+    if (other.ranks + otherExtra > 0) return other;
+    return null;
+  }
+
   function canIncrement(tank, node, pendingDeltas, pendingCostSoFar) {
     if (!isUnlockedForTier(node, tank.rarity)) return false;
+    const row = findRow(tank, node.id);
+    if (row && choiceLockedOption(row, node, pendingDeltas)) return false; // другой вариант уже выбран
     const currentExtra = pendingDeltas[node.id] || 0;
     if (node.ranks + currentExtra >= node.maxRanks) return false;
     return (tank.talentPointsAvailable - pendingCostSoFar) >= node.cost;
   }
 
-  /** Можно ли снять ранг (либо из pending, либо это просто отменяет pending-клик) */
   function canDecrement(node, pendingDeltas) {
     const currentExtra = pendingDeltas[node.id] || 0;
     return currentExtra > 0;
   }
 
-  /** Фиксирует pending-дельты как committed ranks и списывает очки насовсем */
   function commitPending(tank, pendingDeltas) {
     let totalCost = 0;
     allNodes(tank).forEach(node => {
@@ -85,14 +127,31 @@ const Engine = (() => {
     return tank;
   }
 
-  /** Тир, требуемый узлом, разблокирован ли он на данном тире танка */
   function isUnlockedForTier(node, tankRarity) {
     const order = ["green", "blue", "purple"];
     return order.indexOf(tankRarity) >= order.indexOf(node.tierRequired);
   }
 
+  /** Полный сброс дерева — все ranks в 0, очки возвращаются */
+  function resetAllTalents(tank) {
+    let refunded = 0;
+    allNodes(tank).forEach(node => {
+      refunded += node.ranks * node.cost;
+      node.ranks = 0;
+    });
+    tank.talentPointsAvailable += refunded;
+    return tank;
+  }
+
+  /** DEV-режим: максимальный тир + куча очков, для тестирования на прототипе */
+  function enableDevMode(tank) {
+    tank.rarity = 'purple';
+    tank.talentPointsAvailable = 999;
+  }
+
   return {
-    allNodes, spentPoints, sumBonus, committedBonus, computeStats,
-    canIncrement, canDecrement, commitPending, isUnlockedForTier
+    allNodes, findRow, spentPoints, sumBonus, committedBonus, computeStats,
+    choiceLockedOption, canIncrement, canDecrement, commitPending,
+    isUnlockedForTier, resetAllTalents, enableDevMode
   };
 })();

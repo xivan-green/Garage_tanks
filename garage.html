@@ -153,6 +153,22 @@
   .scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 12px 100px; }
   .scroll-hint { text-align: center; font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-bottom: 12px; letter-spacing: 0.05em; }
 
+  .dev-toolbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .dev-btn {
+    padding: 9px 10px; border-radius: 6px; border: 1px dashed var(--line-etch);
+    background: rgba(255,255,255,0.03); color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  }
+  .dev-btn-danger { color: var(--rust-bright); border-color: var(--rust); }
+
+  .choice-row { margin-bottom: 8px; }
+  .choice-label {
+    font-size: 9.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; margin-left: 4px;
+  }
+  .choice-options { display: flex; flex-direction: column; gap: 3px; border-left: 2px solid var(--line-etch); padding-left: 4px; }
+  .node.choice-option.choice-locked-out { opacity: 0.35; }
+
   .branch { background: var(--bg-panel); border: 1px solid var(--line-etch); border-radius: 8px; padding: 14px 12px; margin-bottom: 12px; }
   .branch-header { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
   .branch-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
@@ -276,6 +292,10 @@
 
   <!-- ===== SCROLLABLE: filled by ui-garage.js via renderTree ===== -->
   <div class="scroll-area" id="scrollArea">
+    <div class="dev-toolbar">
+      <button class="dev-btn" onclick="toggleDevMode()">🔧 Тест-режим (макс тир + 999 очков)</button>
+      <button class="dev-btn dev-btn-danger" onclick="resetTree()">↺ Сбросить дерево</button>
+    </div>
     <div class="scroll-hint">↓ ДЕРЕВО ТАЛАНТОВ ↓</div>
   </div>
 
