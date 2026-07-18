@@ -6,7 +6,7 @@
 
 (() => {
   const tank = TANKS.e100;
-  let pendingNodes = [];
+  let pendingDeltas = {}; // nodeId -> сколько доп. рангов отложено (ещё не committed)
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -24,7 +24,7 @@
   }
 
   function renderStats() {
-    const stats = Engine.computeStats(tank, pendingNodes);
+    const stats = Engine.computeStats(tank, pendingDeltas);
     Object.keys(stats).forEach(key => {
       const el = document.getElementById('stat-' + key);
       if (!el) return;
@@ -35,17 +35,23 @@
       el.classList.toggle('preview', s.hasPending);
     });
 
-    const pts = tank.talentPointsAvailable - pendingNodes.reduce((s, n) => s + n.cost, 0);
-    $('#pointsLeft').textContent = pts;
+    const pendingCost = Object.keys(pendingDeltas).reduce((sum, id) => {
+      const node = findNode(id);
+      return sum + (node ? node.cost * pendingDeltas[id] : 0);
+    }, 0);
+    $('#pointsLeft').textContent = tank.talentPointsAvailable - pendingCost;
   }
 
-  function nodeEl(node) {
+  function findNode(id) {
+    return Engine.allNodes(tank).find(n => n.id === id);
+  }
+
+  function nodeRowEl(node) {
     return document.querySelector(`[data-node-id="${node.id}"]`);
   }
 
   function renderTree() {
     const container = $('#scrollArea');
-    // remove existing branches (keep the hint)
     container.querySelectorAll('.branch').forEach(b => b.remove());
 
     Object.keys(tank.talentTree).forEach(branchKey => {
@@ -61,21 +67,7 @@
       `;
 
       tank.talentTree[branchKey].forEach((node, idx) => {
-        const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
-        const isLocked = node.locked || !unlocked;
-        const div = document.createElement('div');
-        div.className = `node ${node.allocated ? 'allocated' : ''} ${isLocked ? 'locked' : ''} ${node.isUlt ? 'ult' : ''}`;
-        div.dataset.nodeId = node.id;
-        div.innerHTML = `
-          <div class="node-rivet">${node.isUlt ? '★' : idx + 1}</div>
-          <div class="node-info">
-            <div class="node-name">${node.name}</div>
-            <div class="node-desc">${node.desc}</div>
-          </div>
-          <div class="node-cost">${node.cost}</div>
-        `;
-        div.addEventListener('click', () => onNodeClick(node));
-        branchDiv.appendChild(div);
+        branchDiv.appendChild(buildNodeRow(node, idx));
       });
 
       const hasUlt = tank.talentTree[branchKey].some(n => n.isUlt);
@@ -88,52 +80,118 @@
 
       container.appendChild(branchDiv);
     });
+
+    refreshAllNodeRows();
   }
 
-  function onNodeClick(node) {
+  function buildNodeRow(node, idx) {
+    const div = document.createElement('div');
+    div.className = 'node';
+    div.dataset.nodeId = node.id;
+
+    div.innerHTML = `
+      <div class="node-rivet">${node.isUlt ? '★' : idx + 1}</div>
+      <div class="node-info">
+        <div class="node-name">${node.name}</div>
+        <div class="node-desc">${node.descPerRank}</div>
+        <div class="node-ranks"></div>
+      </div>
+      <div class="node-stepper">
+        <button class="step-btn step-minus" aria-label="Убрать ранг">−</button>
+        <span class="step-count"></span>
+        <button class="step-btn step-plus" aria-label="Добавить ранг">+</button>
+      </div>
+      <div class="node-cost">${node.cost}</div>
+    `;
+
+    div.querySelector('.step-plus').addEventListener('click', () => onStep(node, +1));
+    div.querySelector('.step-minus').addEventListener('click', () => onStep(node, -1));
+
+    return div;
+  }
+
+  function onStep(node, dir) {
     const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
-    if (node.locked || !unlocked || node.allocated) return;
+    if (node.locked || !unlocked) return;
 
-    const el = nodeEl(node);
-    const pendingIdx = pendingNodes.indexOf(node);
+    const pendingCostSoFar = Object.keys(pendingDeltas).reduce((sum, id) => {
+      const n = findNode(id);
+      return sum + (n ? n.cost * pendingDeltas[id] : 0);
+    }, 0);
 
-    if (pendingIdx >= 0) {
-      pendingNodes.splice(pendingIdx, 1);
-      el.classList.remove('pending');
+    if (dir > 0) {
+      if (!Engine.canIncrement(tank, node, pendingDeltas, pendingCostSoFar)) return;
+      pendingDeltas[node.id] = (pendingDeltas[node.id] || 0) + 1;
     } else {
-      const pendingCost = pendingNodes.reduce((s, n) => s + n.cost, 0);
-      if (!Engine.canAllocate(tank, node, pendingCost)) return;
-      pendingNodes.push(node);
-      el.classList.add('pending');
+      if (!Engine.canDecrement(node, pendingDeltas)) return;
+      pendingDeltas[node.id] -= 1;
+      if (pendingDeltas[node.id] <= 0) delete pendingDeltas[node.id];
     }
 
+    refreshNodeRow(node);
     renderStats();
     renderApplyBar();
   }
 
+  function refreshNodeRow(node) {
+    const row = nodeRowEl(node);
+    if (!row) return;
+    const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
+    const isLocked = node.locked || !unlocked;
+    const extra = pendingDeltas[node.id] || 0;
+    const totalRanks = node.ranks + extra;
+    const atCap = totalRanks >= node.maxRanks;
+
+    row.classList.toggle('locked', isLocked);
+    row.classList.toggle('has-ranks', node.ranks > 0);
+    row.classList.toggle('pending', extra > 0);
+    row.classList.toggle('ult', !!node.isUlt);
+    row.classList.toggle('maxed', atCap && !isLocked);
+
+    row.querySelector('.node-ranks').textContent = `${totalRanks} / ${node.maxRanks}`;
+    row.querySelector('.step-count').textContent = extra > 0 ? `+${extra}` : node.ranks;
+
+    const minusBtn = row.querySelector('.step-minus');
+    const plusBtn = row.querySelector('.step-plus');
+    minusBtn.disabled = isLocked || !Engine.canDecrement(node, pendingDeltas);
+
+    const pendingCostSoFar = Object.keys(pendingDeltas).reduce((sum, id) => {
+      const n = findNode(id);
+      return sum + (n ? n.cost * pendingDeltas[id] : 0);
+    }, 0);
+    plusBtn.disabled = isLocked || !Engine.canIncrement(tank, node, pendingDeltas, pendingCostSoFar);
+  }
+
+  function refreshAllNodeRows() {
+    Engine.allNodes(tank).forEach(refreshNodeRow);
+  }
+
   function renderApplyBar() {
     const bar = $('#applyBar');
-    const totalCost = pendingNodes.reduce((s, n) => s + n.cost, 0);
-    $('#pendingCount').textContent = pendingNodes.length;
+    let count = 0, totalCost = 0;
+    Object.keys(pendingDeltas).forEach(id => {
+      const n = findNode(id);
+      count += pendingDeltas[id];
+      totalCost += pendingDeltas[id] * n.cost;
+    });
+    $('#pendingCount').textContent = count;
     $('#pendingPoints').textContent = totalCost;
-    bar.classList.toggle('visible', pendingNodes.length > 0);
+    bar.classList.toggle('visible', count > 0);
   }
 
   function cancelPending() {
-    pendingNodes.forEach(n => nodeEl(n).classList.remove('pending'));
-    pendingNodes = [];
+    const touchedNodes = Object.keys(pendingDeltas).map(findNode);
+    pendingDeltas = {};
+    touchedNodes.forEach(refreshNodeRow);
     renderStats();
     renderApplyBar();
   }
 
   function applyPending() {
-    Engine.commitPending(tank, pendingNodes);
-    pendingNodes.forEach(n => {
-      const el = nodeEl(n);
-      el.classList.remove('pending');
-      el.classList.add('allocated');
-    });
-    pendingNodes = [];
+    Engine.commitPending(tank, pendingDeltas);
+    const touchedNodes = Object.keys(pendingDeltas).map(findNode);
+    pendingDeltas = {};
+    touchedNodes.forEach(refreshNodeRow);
     renderStats();
     renderApplyBar();
   }
