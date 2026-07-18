@@ -43,6 +43,8 @@
     renderConditionalEffects();
   }
 
+  let condEffectsOpen = false;
+
   function renderConditionalEffects() {
     const box = $('#conditionalEffects');
     if (!box) return;
@@ -54,14 +56,23 @@
     }
     box.classList.add('visible');
     box.innerHTML = `
-      <div class="cond-effects-title">⚡ Условные эффекты (срабатывают в бою)</div>
-      ${effects.map(e => `
-        <div class="cond-effect-row ${e.hasPending ? 'preview' : ''}">
-          <span class="cond-effect-name">${e.node.name}${e.totalRanks > 1 ? ` ×${e.totalRanks}` : ''}</span>
-          <span class="cond-effect-condition">${e.node.condition}</span>
-        </div>
-      `).join('')}
+      <div class="cond-effects-header" id="condEffectsToggle">
+        <span>⚡ Срабатывают в бою (${effects.length})</span>
+        <span class="cond-effects-arrow ${condEffectsOpen ? 'open' : ''}">▾</span>
+      </div>
+      <div class="cond-effects-body ${condEffectsOpen ? 'open' : ''}">
+        ${effects.map(e => `
+          <div class="cond-effect-row ${e.hasPending ? 'preview' : ''}">
+            <span class="cond-effect-name">${e.node.name}${e.totalRanks > 1 ? ` ×${e.totalRanks}` : ''}</span>
+            <span class="cond-effect-condition">${e.node.condition}</span>
+          </div>
+        `).join('')}
+      </div>
     `;
+    $('#condEffectsToggle').addEventListener('click', () => {
+      condEffectsOpen = !condEffectsOpen;
+      renderConditionalEffects();
+    });
   }
 
   function findNode(id) {
@@ -333,8 +344,23 @@
     }, 0);
   }
 
+  /** Более надёжная блокировка зума по двойному тапу — мета-тег
+   *  user-scalable=no не всегда соблюдается мобильными браузерами,
+   *  особенно если тап приходится на интерактивный элемент (кнопку). */
+  function preventDoubleTapZoom() {
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 350) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+  }
+
   renderHeader();
   renderTree();
   renderStats();
   setupStatTapHandlers();
+  preventDoubleTapZoom();
 })();

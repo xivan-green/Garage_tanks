@@ -52,7 +52,7 @@ const TANKS = {
       damage: 32,
       pen: 28,
       speed: 14,
-      accuracy: 95
+      accuracy: 70
     },
 
     talentPointsAvailable: 20,
@@ -109,7 +109,7 @@ const TANKS = {
           node: { id: "mob1", name: "Форсаж двигателя", descPerRank: "+2 скорости", cost: 1, stat: "speed", amount: 2, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
         },
         { type: "single",
-          node: { id: "mob2", name: "Стабилизатор", descPerRank: "точность (падающая отдача)", cost: 1, stat: "accuracy", amountPerRank: [3, 2, 1, 1, 1], tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1), conditional: false }
+          node: { id: "mob2", name: "Стабилизатор", descPerRank: "точность (падающая отдача)", cost: 2, stat: "accuracy", amountPerRank: [3, 2, 1, 1, 1], tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2), conditional: false }
         },
         { type: "choice",
           options: [
