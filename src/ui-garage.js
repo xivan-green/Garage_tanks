@@ -151,7 +151,21 @@
 
     row.querySelector('.node-ranks').textContent = `${totalRanks} / ${node.maxRanks}`;
     row.querySelector('.step-count').textContent = extra > 0 ? `+${extra}` : node.ranks;
-    row.querySelector('.node-tier-lock').textContent = isLocked ? `🔒 требуется ${RARITY_META[node.tierRequired].label.toLowerCase()}` : '';
+
+    const tierMeta = RARITY_META[node.tierRequired];
+    const lockEl = row.querySelector('.node-tier-lock');
+    if (isLocked) {
+      lockEl.innerHTML = `🔒 требуется <span style="color:${tierMeta.color}">${tierMeta.label.toLowerCase()}</span>`;
+      lockEl.classList.add('is-locked-text');
+    } else {
+      lockEl.innerHTML = '';
+      lockEl.classList.remove('is-locked-text');
+    }
+
+    // Цветной индикатор тира прямо на заклёпке — виден всегда, разблокирован узел или нет
+    row.style.setProperty('--tier-dot-color', tierMeta.color);
+    row.classList.toggle('tier-blue', node.tierRequired === 'blue');
+    row.classList.toggle('tier-purple', node.tierRequired === 'purple');
 
     const minusBtn = row.querySelector('.step-minus');
     const plusBtn = row.querySelector('.step-plus');
