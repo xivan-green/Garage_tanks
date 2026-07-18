@@ -59,7 +59,7 @@ const Engine = (() => {
 
   /** Можно ли добавить ещё один ранг узлу с учётом уже отложенных (pending) очков */
   function canIncrement(tank, node, pendingDeltas, pendingCostSoFar) {
-    if (node.locked) return false;
+    if (!isUnlockedForTier(node, tank.rarity)) return false;
     const currentExtra = pendingDeltas[node.id] || 0;
     if (node.ranks + currentExtra >= node.maxRanks) return false;
     return (tank.talentPointsAvailable - pendingCostSoFar) >= node.cost;

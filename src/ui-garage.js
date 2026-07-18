@@ -95,6 +95,7 @@
         <div class="node-name">${node.name}</div>
         <div class="node-desc">${node.descPerRank}</div>
         <div class="node-ranks"></div>
+        <div class="node-tier-lock"></div>
       </div>
       <div class="node-stepper">
         <button class="step-btn step-minus" aria-label="Убрать ранг">−</button>
@@ -112,7 +113,7 @@
 
   function onStep(node, dir) {
     const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
-    if (node.locked || !unlocked) return;
+    if (!unlocked) return;
 
     const pendingCostSoFar = Object.keys(pendingDeltas).reduce((sum, id) => {
       const n = findNode(id);
@@ -137,7 +138,7 @@
     const row = nodeRowEl(node);
     if (!row) return;
     const unlocked = Engine.isUnlockedForTier(node, tank.rarity);
-    const isLocked = node.locked || !unlocked;
+    const isLocked = !unlocked;
     const extra = pendingDeltas[node.id] || 0;
     const totalRanks = node.ranks + extra;
     const atCap = totalRanks >= node.maxRanks;
@@ -150,6 +151,7 @@
 
     row.querySelector('.node-ranks').textContent = `${totalRanks} / ${node.maxRanks}`;
     row.querySelector('.step-count').textContent = extra > 0 ? `+${extra}` : node.ranks;
+    row.querySelector('.node-tier-lock').textContent = isLocked ? `🔒 требуется ${RARITY_META[node.tierRequired].label.toLowerCase()}` : '';
 
     const minusBtn = row.querySelector('.step-minus');
     const plusBtn = row.querySelector('.step-plus');

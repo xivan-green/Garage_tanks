@@ -45,25 +45,25 @@ const TANKS = {
 
     talentTree: {
       attack: [
-        { id: "atk1", name: "Усиленный снаряд", descPerRank: "+5 урона", cost: 1, stat: "damage", amount: 5, tierRequired: "green", locked: false, ranks: 2, maxRanks: maxRanksForCost(1) },
-        { id: "atk2", name: "Заточка ствола", descPerRank: "+3 пробития", cost: 1, stat: "pen", amount: 3, tierRequired: "green", locked: false, ranks: 1, maxRanks: maxRanksForCost(1) },
-        { id: "atk3", name: "Бронебойный сердечник", descPerRank: "+8 пробития, −1 скорость", cost: 2, stat: "pen", amount: 8, stat2: "speed", amount2: -1, tierRequired: "green", locked: false, ranks: 0, maxRanks: maxRanksForCost(2) },
-        { id: "atk4", name: "Прицельный расчёт", descPerRank: "+4 урона на сближении", cost: 3, stat: "damage", amount: 4, tierRequired: "blue", locked: true, ranks: 0, maxRanks: maxRanksForCost(3) },
-        { id: "atk_ult", name: "Таранный удар", descPerRank: "Ульта: ×2 урон при сближении", cost: 10, stat: "damage", amount: 32, tierRequired: "purple", locked: true, ranks: 0, maxRanks: 1, isUlt: true }
+        { id: "atk1", name: "Усиленный снаряд", descPerRank: "+5 урона", cost: 1, stat: "damage", amount: 5, tierRequired: "green", ranks: 2, maxRanks: maxRanksForCost(1) },
+        { id: "atk2", name: "Заточка ствола", descPerRank: "+3 пробития", cost: 1, stat: "pen", amount: 3, tierRequired: "green", ranks: 1, maxRanks: maxRanksForCost(1) },
+        { id: "atk3", name: "Бронебойный сердечник", descPerRank: "+8 пробития, −1 скорость", cost: 2, stat: "pen", amount: 8, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2) },
+        { id: "atk4", name: "Прицельный расчёт", descPerRank: "+4 урона на сближении", cost: 3, stat: "damage", amount: 4, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3) },
+        { id: "atk_ult", name: "Таранный удар", descPerRank: "Ульта: ×2 урон при сближении", cost: 10, stat: "damage", amount: 32, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
       ],
       defense: [
-        { id: "def1", name: "Литая плита", descPerRank: "+15 брони", cost: 1, stat: "armor", amount: 15, tierRequired: "green", locked: false, ranks: 3, maxRanks: maxRanksForCost(1) },
-        { id: "def2", name: "Усиленный корпус", descPerRank: "+40 HP", cost: 1, stat: "hp", amount: 40, tierRequired: "green", locked: false, ranks: 0, maxRanks: maxRanksForCost(1) },
-        { id: "def3", name: "Экранирование", descPerRank: "+20 брони, −1 скорость", cost: 2, stat: "armor", amount: 20, stat2: "speed", amount2: -1, tierRequired: "green", locked: false, ranks: 0, maxRanks: maxRanksForCost(2) },
-        { id: "def4", name: "Стойкость", descPerRank: "+8 брони, −2% урона получаемого", cost: 3, stat: "armor", amount: 8, tierRequired: "blue", locked: true, ranks: 0, maxRanks: maxRanksForCost(3) },
-        { id: "def_ult", name: "Несокрушимый", descPerRank: "Ульта: иммунитет к крит. урону 2 хода", cost: 10, stat: "hp", amount: 150, tierRequired: "purple", locked: true, ranks: 0, maxRanks: 1, isUlt: true }
+        { id: "def1", name: "Литая плита", descPerRank: "+15 брони", cost: 1, stat: "armor", amount: 15, tierRequired: "green", ranks: 3, maxRanks: maxRanksForCost(1) },
+        { id: "def2", name: "Усиленный корпус", descPerRank: "+40 HP", cost: 1, stat: "hp", amount: 40, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) },
+        { id: "def3", name: "Экранирование", descPerRank: "+20 брони, −1 скорость", cost: 2, stat: "armor", amount: 20, stat2: "speed", amount2: -1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(2) },
+        { id: "def4", name: "Стойкость", descPerRank: "+8 брони, −2% урона получаемого", cost: 3, stat: "armor", amount: 8, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3) },
+        { id: "def_ult", name: "Несокрушимый", descPerRank: "Ульта: иммунитет к крит. урону 2 хода", cost: 10, stat: "hp", amount: 150, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
       ],
       mobility: [
-        { id: "mob1", name: "Форсаж двигателя", descPerRank: "+2 скорости", cost: 1, stat: "speed", amount: 2, tierRequired: "green", locked: false, ranks: 0, maxRanks: maxRanksForCost(1) },
-        { id: "mob2", name: "Стабилизатор", descPerRank: "+1% точности", cost: 1, stat: "accuracy", amount: 1, tierRequired: "green", locked: false, ranks: 0, maxRanks: maxRanksForCost(1) },
-        { id: "mob3", name: "Облегчённые траки", descPerRank: "+4 скорости, −10 брони", cost: 2, stat: "speed", amount: 4, stat2: "armor", amount2: -10, tierRequired: "blue", locked: true, ranks: 0, maxRanks: maxRanksForCost(2) },
-        { id: "mob4", name: "Манёвренность", descPerRank: "+1% точности при сближении", cost: 3, stat: "accuracy", amount: 1, tierRequired: "blue", locked: true, ranks: 0, maxRanks: maxRanksForCost(3) },
-        { id: "mob_ult", name: "Рывок", descPerRank: "Ульта: сближение без потери хода", cost: 10, stat: "speed", amount: 10, tierRequired: "purple", locked: true, ranks: 0, maxRanks: 1, isUlt: true }
+        { id: "mob1", name: "Форсаж двигателя", descPerRank: "+2 скорости", cost: 1, stat: "speed", amount: 2, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) },
+        { id: "mob2", name: "Стабилизатор", descPerRank: "+1% точности", cost: 1, stat: "accuracy", amount: 1, tierRequired: "green", ranks: 0, maxRanks: maxRanksForCost(1) },
+        { id: "mob3", name: "Облегчённые траки", descPerRank: "+4 скорости, −10 брони", cost: 2, stat: "speed", amount: 4, stat2: "armor", amount2: -10, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(2) },
+        { id: "mob4", name: "Манёвренность", descPerRank: "+1% точности при сближении", cost: 3, stat: "accuracy", amount: 1, tierRequired: "blue", ranks: 0, maxRanks: maxRanksForCost(3) },
+        { id: "mob_ult", name: "Рывок", descPerRank: "Ульта: сближение без потери хода", cost: 10, stat: "speed", amount: 10, tierRequired: "purple", ranks: 0, maxRanks: 1, isUlt: true }
       ]
     }
   }
