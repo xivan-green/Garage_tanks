@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Бой — Прототип</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #101208;
+    --bg-panel: #1b1e14;
+    --bg-panel-raised: #232619;
+    --bg-card: #1e2116;
+    --line-etch: #34382a;
+    --brass: #c9a227;
+    --brass-bright: #f0c840;
+    --field-green: #5a6b47;
+    --rust: #a3452f;
+    --rust-bright: #d8654a;
+    --steel: #4a6670;
+    --steel-bright: #6b93a1;
+    --text-primary: #f0eee2;
+    --text-secondary: #a3a08e;
+    --text-dim: #66634f;
+    --hp-green: #7cd342;
+    --hp-yellow: #e0b83c;
+    --hp-red: #d8654a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 520px;
+    margin: 0 auto;
+    background: var(--bg-deep);
+  }
+
+  /* ===== TOP: HP/AP bars for both fighters ===== */
+  .combatants-hud {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line-etch);
+    border-bottom: 1px solid var(--line-etch);
+    flex-shrink: 0;
+  }
+  .fighter-hud { background: var(--bg-card); padding: 8px 10px; }
+  .fighter-hud.npc { text-align: right; }
+  .fighter-name {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 4px;
+  }
+  .fighter-hud.player .fighter-name { color: var(--field-green); }
+  .fighter-hud.npc .fighter-name { color: var(--rust-bright); }
+
+  .hp-bar-track { height: 10px; background: var(--bg-panel-raised); border-radius: 5px; overflow: hidden; border: 1px solid var(--line-etch); margin-bottom: 3px; }
+  .hp-bar-fill { height: 100%; background: var(--hp-green); transition: width 0.4s ease, background 0.4s ease; width: 100%; }
+  .fighter-hud.npc .hp-bar-fill { margin-left: auto; }
+  .hp-text { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text-secondary); }
+
+  .ap-dots { display: flex; gap: 4px; margin-top: 5px; }
+  .fighter-hud.npc .ap-dots { justify-content: flex-end; }
+  .ap-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--bg-panel-raised); border: 1px solid var(--line-etch); }
+  .ap-dot.filled { background: var(--brass); border-color: var(--brass-bright); box-shadow: 0 0 5px rgba(201,162,39,0.5); }
+
+  /* ===== FIELD: top-down battle view ===== */
+  .field-wrap {
+    flex-shrink: 0;
+    height: 190px;
+    position: relative;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, transparent 1px, transparent 24px, rgba(255,255,255,0.02) 25px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, transparent 1px, transparent 24px, rgba(255,255,255,0.02) 25px),
+      radial-gradient(ellipse at center, #262a1b 0%, #14160e 100%);
+    border-bottom: 1px solid var(--line-etch);
+    overflow: hidden;
+  }
+
+  .distance-track {
+    position: absolute;
+    top: 50%; left: 8%; right: 8%;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--line-etch) 0, var(--line-etch) 6px, transparent 6px, transparent 14px);
+    transform: translateY(-50%);
+  }
+
+  .zone-marker {
+    position: absolute; top: 50%; width: 1px; height: 10px;
+    background: var(--line-etch); transform: translate(-50%, -50%);
+  }
+  .zone-label {
+    position: absolute; top: calc(50% + 10px); font-size: 8px; color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace; transform: translateX(-50%);
+  }
+
+  .tank-token {
+    position: absolute;
+    top: 50%;
+    width: 46px; height: 46px;
+    transform: translate(-50%, -50%);
+    transition: left 0.6s cubic-bezier(.4,.1,.3,1), top 0.5s ease;
+    z-index: 5;
+  }
+  .tank-token .token-icon {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6));
+    animation: idleJitter 2.6s ease-in-out infinite;
+  }
+  .tank-token.player .token-icon { transform: scaleX(1); }
+  .tank-token.npc .token-icon { transform: scaleX(-1); }
+  .tank-token.defending .token-icon { filter: drop-shadow(0 0 8px rgba(107,147,161,0.9)) drop-shadow(0 3px 4px rgba(0,0,0,0.6)); }
+
+  @keyframes idleJitter {
+    0%, 100% { transform: translate(0,0) rotate(0deg); }
+    25% { transform: translate(1px,-1px) rotate(-1deg); }
+    50% { transform: translate(-1px,1px) rotate(1deg); }
+    75% { transform: translate(1px,1px) rotate(-0.5deg); }
+  }
+  .tank-token.player .token-icon { animation-delay: 0s; }
+  .tank-token.npc .token-icon { animation-delay: 1.1s; }
+
+  .tank-token-label {
+    position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+    font-size: 8px; font-family: 'JetBrains Mono', monospace; color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  /* muzzle flash + damage number effects */
+  .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+  .shot-line {
+    position: absolute; top: 50%; height: 2px;
+    background: linear-gradient(90deg, rgba(240,200,64,0), rgba(240,200,64,0.9), rgba(240,200,64,0));
+    transform-origin: left center;
+    opacity: 0;
+  }
+  .shot-line.firing { animation: shotFly 0.35s ease-out; }
+  @keyframes shotFly { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+  .dmg-number {
+    position: absolute; top: 50%; left: 50%;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 20px;
+    color: var(--rust-bright);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    pointer-events: none;
+  }
+  .dmg-number.miss { color: var(--text-secondary); font-size: 13px; }
+  .dmg-number.noPen { color: var(--steel-bright); font-size: 13px; }
+  .dmg-number.show { animation: dmgPop 1s ease-out forwards; }
+  @keyframes dmgPop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+    20% { opacity: 1; transform: translate(-50%, -70%) scale(1.15); }
+    40% { transform: translate(-50%, -80%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -120%) scale(1); }
+  }
+
+  .screen-shake { animation: shake 0.3s ease-in-out; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+
+  /* ===== ROUND INFO STRIP ===== */
+  .round-strip {
+    flex-shrink: 0;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 14px;
+    background: var(--bg-panel-raised);
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+  .round-strip b { color: var(--brass-bright); }
+
+  /* ===== LOG (scrollable middle) ===== */
+  .battle-log {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 14px;
+    background: var(--bg-panel);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-entry {
+    font-size: 12px; color: var(--text-secondary);
+    padding: 5px 8px;
+    background: var(--bg-panel-raised);
+    border-radius: 4px;
+    border-left: 2px solid var(--line-etch);
+  }
+  .log-entry.hit { border-left-color: var(--rust-bright); color: var(--text-primary); }
+  .log-entry.miss { border-left-color: var(--steel); }
+  .log-entry.move { border-left-color: var(--field-green); }
+  .log-entry.system { border-left-color: var(--brass); color: var(--brass-bright); font-weight: 600; }
+
+  /* ===== BOTTOM: action buttons ===== */
+  .actions-panel {
+    flex-shrink: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--bg-card);
+    border-top: 1px solid var(--line-etch);
+  }
+  .actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .action-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 10px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--line-etch);
+    background: var(--bg-panel-raised);
+    color: var(--text-primary);
+    font-family: 'Rajdhani', sans-serif; font-weight: 600; font-size: 11.5px;
+    text-transform: uppercase;
+  }
+  .action-btn .action-icon { font-size: 20px; }
+  .action-btn .action-cost { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--brass); }
+  .action-btn:disabled { opacity: 0.35; }
+  .action-btn.fire:not(:disabled):active { background: var(--rust); border-color: var(--rust-bright); }
+  .action-btn.advance:not(:disabled):active { background: var(--field-green); }
+  .action-btn.retreat:not(:disabled):active { background: var(--steel); }
+  .action-btn.defend:not(:disabled):active { background: var(--brass); color: #1a1500; }
+
+  .end-turn-btn {
+    width: 100%; margin-top: 8px; padding: 11px;
+    background: var(--field-green); border: none; color: #fff;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px;
+    text-transform: uppercase; letter-spacing: 0.03em; border-radius: 8px;
+  }
+  .end-turn-btn:disabled { opacity: 0.4; }
+
+  .end-battle-overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(10,11,6,0.92);
+    display: none;
+    align-items: center; justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .end-battle-overlay.visible { display: flex; }
+  .end-title { font-family: 'Rajdhani', sans-serif; font-size: 32px; font-weight: 700; text-transform: uppercase; }
+  .end-title.win { color: var(--hp-green); }
+  .end-title.lose { color: var(--rust-bright); }
+  .end-subtitle { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-secondary); }
+  .end-btn {
+    margin-top: 10px; padding: 12px 28px; background: var(--brass); border: none;
+    color: #1a1500; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px;
+    text-transform: uppercase; border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <div class="combatants-hud">
+    <div class="fighter-hud player">
+      <div class="fighter-name" id="playerName">—</div>
+      <div class="hp-bar-track"><div class="hp-bar-fill" id="playerHpFill"></div></div>
+      <div class="hp-text" id="playerHpText">— / —</div>
+      <div class="ap-dots" id="playerApDots"></div>
+    </div>
+    <div class="fighter-hud npc">
+      <div class="fighter-name" id="npcName">—</div>
+      <div class="hp-bar-track"><div class="hp-bar-fill" id="npcHpFill"></div></div>
+      <div class="hp-text" id="npcHpText">— / —</div>
+      <div class="ap-dots" id="npcApDots"></div>
+    </div>
+  </div>
+
+  <div class="field-wrap" id="fieldWrap">
+    <div class="distance-track"></div>
+    <div id="zoneMarkers"></div>
+    <div class="tank-token player" id="playerToken">
+      <div class="tank-token-label" id="playerTokenLabel">—</div>
+      <div class="token-icon">🟩</div>
+    </div>
+    <div class="tank-token npc" id="npcToken">
+      <div class="tank-token-label" id="npcTokenLabel">—</div>
+      <div class="token-icon">🟥</div>
+    </div>
+    <div class="fx-layer" id="fxLayer"></div>
+  </div>
+
+  <div class="round-strip">
+    <span>РАУНД <b id="roundNum">1</b></span>
+    <span id="distanceLabel">ДИСТАНЦИЯ: —</span>
+  </div>
+
+  <div class="battle-log" id="battleLog"></div>
+
+  <div class="actions-panel">
+    <div class="actions-grid">
+      <button class="action-btn fire" id="btnFire" onclick="handleAction('fire')">
+        <span class="action-icon">💥</span><span>Огонь</span><span class="action-cost">2 AP</span>
+      </button>
+      <button class="action-btn advance" id="btnAdvance" onclick="handleAction('advance')">
+        <span class="action-icon">➡️</span><span>Ближе</span><span class="action-cost">2 AP</span>
+      </button>
+      <button class="action-btn retreat" id="btnRetreat" onclick="handleAction('retreat')">
+        <span class="action-icon">⬅️</span><span>Отступить</span><span class="action-cost">2 AP</span>
+      </button>
+      <button class="action-btn defend" id="btnDefend" onclick="handleAction('defend')">
+        <span class="action-icon">🛡️</span><span>Защита</span><span class="action-cost">1 AP</span>
+      </button>
+    </div>
+    <button class="end-turn-btn" id="btnEndTurn" onclick="endPlayerTurn()">Закончить ход ▸</button>
+  </div>
+
+</div>
+
+<div class="end-battle-overlay" id="endOverlay">
+  <div class="end-title" id="endTitle">—</div>
+  <div class="end-subtitle" id="endSubtitle">—</div>
+  <button class="end-btn" onclick="location.reload()">Новый бой</button>
+</div>
+
+<script src="src/data.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/battle-data.js"></script>
+<script src="src/battle-engine.js"></script>
+<script src="src/ui-battle.js"></script>
+</body>
+</html>
