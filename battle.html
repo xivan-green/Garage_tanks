@@ -269,6 +269,9 @@
     color: #1a1500; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px;
     text-transform: uppercase; border-radius: 8px;
   }
+  .end-btn-secondary {
+    margin-top: 0; background: transparent; border: 1px solid var(--line-etch); color: var(--text-secondary);
+  }
 </style>
 </head>
 <body>
@@ -335,6 +338,7 @@
   <div class="end-title" id="endTitle">—</div>
   <div class="end-subtitle" id="endSubtitle">—</div>
   <button class="end-btn" onclick="location.reload()">Новый бой</button>
+  <button class="end-btn end-btn-secondary" onclick="window.location.href='garage.html'">← В гараж</button>
 </div>
 
 <script src="src/data.js"></script>
