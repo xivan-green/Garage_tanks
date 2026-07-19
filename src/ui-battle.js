@@ -12,7 +12,22 @@
   const $ = (sel) => document.querySelector(sel);
   const byId = (id) => document.getElementById(id);
 
-  const CLASS_ICONS = { heavy: '🟩', medium: '🟨', td: '🟥' };
+  /** WoT-style символы класса: тяжёлый — три горизонтальные полосы,
+   *  средний — две полосы, ПТ — треугольник (узнаваемо, лаконично). */
+  const CLASS_ICONS_SVG = {
+    heavy: `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="7" width="32" height="7" rx="1.5" fill="currentColor"/>
+      <rect x="4" y="16.5" width="32" height="7" rx="1.5" fill="currentColor"/>
+      <rect x="4" y="26" width="32" height="7" rx="1.5" fill="currentColor"/>
+    </svg>`,
+    medium: `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="12" width="32" height="7" rx="1.5" fill="currentColor"/>
+      <rect x="4" y="21" width="32" height="7" rx="1.5" fill="currentColor"/>
+    </svg>`,
+    td: `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 6 L35 32 L5 32 Z" fill="currentColor"/>
+    </svg>`
+  };
 
   function fieldX(zone) {
     // zone 0..4 -> percent across the field, 0=center-close, 4=edges
@@ -41,9 +56,12 @@
    *  случайное вертикальное смещение — для ощущения "живого" поля, а не
    *  двух квадратиков на рельсах (иллюзия 2D поверх 1D-логики). */
   function positionTokens() {
-    const half = (DISTANCE_ZONES.MAX - state.distance) / DISTANCE_ZONES.MAX; // 0..1, 1=close
-    const playerPct = 8 + (0.5 - half * 0.42) * 84;
-    const npcPct = 8 + (0.5 + half * 0.42) * 84;
+    // closeness: 0 = дальняя дистанция (max), 1 = вплотную (0)
+    const closeness = (DISTANCE_ZONES.MAX - state.distance) / DISTANCE_ZONES.MAX;
+    // при closeness=0 (далеко) токены у краёв поля; при closeness=1 (вплотную) — почти в центре
+    const spread = 0.42 * (1 - closeness); // расстояние от центра, схлопывается к 0 при сближении
+    const playerPct = 8 + (0.5 - spread) * 84;
+    const npcPct = 8 + (0.5 + spread) * 84;
 
     const playerToken = byId('playerToken');
     const npcToken = byId('npcToken');
@@ -73,14 +91,16 @@
 
     byId('playerTokenLabel').textContent = state.player.name;
     byId('npcTokenLabel').textContent = state.npc.name;
-    byId('playerToken').querySelector('.token-icon').textContent = CLASS_ICONS[state.player.tankClass] || '🟩';
-    byId('npcToken').querySelector('.token-icon').textContent = CLASS_ICONS[state.npc.tankClass] || '🟥';
+    const playerIconEl = byId('playerToken').querySelector('.token-icon');
+    const npcIconEl = byId('npcToken').querySelector('.token-icon');
+    playerIconEl.innerHTML = CLASS_ICONS_SVG[state.player.tankClass] || CLASS_ICONS_SVG.heavy;
+    npcIconEl.innerHTML = CLASS_ICONS_SVG[state.npc.tankClass] || CLASS_ICONS_SVG.medium;
 
     byId('playerToken').classList.toggle('defending', state.player.defending);
     byId('npcToken').classList.toggle('defending', state.npc.defending);
 
     byId('roundNum').textContent = state.round;
-    byId('distanceLabel').textContent = `ДИСТАНЦИЯ: ${state.distance}`;
+    byId('distanceValue').textContent = state.distance;
   }
 
   function hpColor(pct) {
@@ -164,19 +184,30 @@
     dmgEl.style.top = fy2 + 'px';
     if (!result.hit) {
       dmgEl.className = 'dmg-number miss';
-      dmgEl.textContent = 'мимо';
+      dmgEl.textContent = 'МИМО';
     } else if (result.damage === 0) {
       dmgEl.className = 'dmg-number noPen';
-      dmgEl.textContent = 'нет пробития';
+      dmgEl.textContent = 'НЕ ПРОБИЛ';
     } else {
       dmgEl.className = 'dmg-number';
       dmgEl.textContent = '-' + result.damage;
+
+      // явная вспышка попадания на месте цели — отдельно от цифры урона,
+      // чтобы момент пробития читался мгновенно, даже если цифру не успел разглядеть
+      const flash = document.createElement('div');
+      flash.className = 'hit-flash';
+      flash.style.left = fx2 + 'px';
+      flash.style.top = fy2 + 'px';
+      fx.appendChild(flash);
+      requestAnimationFrame(() => flash.classList.add('show'));
+      setTimeout(() => flash.remove(), 550);
+
       byId('app').classList.add('screen-shake');
       setTimeout(() => byId('app').classList.remove('screen-shake'), 300);
     }
     fx.appendChild(dmgEl);
     requestAnimationFrame(() => dmgEl.classList.add('show'));
-    setTimeout(() => dmgEl.remove(), 1000);
+    setTimeout(() => dmgEl.remove(), 1100);
   }
 
   function checkBattleEnd() {
