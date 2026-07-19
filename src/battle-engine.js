@@ -17,6 +17,20 @@ const BattleEngine = (() => {
     const flatPlayerStats = {};
     Object.keys(playerStats).forEach(k => { flatPlayerStats[k] = playerStats[k].committed; });
 
+    // Снимок условных талантов игрока — считаем один раз при входе в бой,
+    // чтобы не пересчитывать дерево каждый выстрел. dodge% — единственный
+    // из уже реализованных условных эффектов, который действует всегда
+    // (не требует триггера), поэтому суммируем его сразу здесь.
+    const conditionalEffects = Engine.activeConditionalEffects(playerTank);
+    const dodgeChance = conditionalEffects
+      .filter(e => e.node.stat === 'dodge')
+      .reduce((sum, e) => sum + e.node.amount * e.totalRanks, 0);
+    const vsHeavyPenBonus = sumConditionalStat(conditionalEffects, 'pen', 'vs-heavy');
+    const vsLightDamageBonus = sumConditionalStat(conditionalEffects, 'damage', 'vs-light');
+    const closeDamageBonus = sumConditionalStat(conditionalEffects, 'damage', 'aggro');
+    const closeAccuracyBonus = sumConditionalStat(conditionalEffects, 'accuracy', 'dancer');
+    const hasRammingUlt = conditionalEffects.some(e => e.node.id === 'atk_ult');
+
     return {
       distance: DISTANCE_ZONES.START,
       round: 1,
@@ -30,7 +44,13 @@ const BattleEngine = (() => {
         ap: AP_POOL_BY_CLASS[playerTank.tankClass],
         maxAp: AP_POOL_BY_CLASS[playerTank.tankClass],
         defending: false,
-        firedThisRound: false
+        firedThisRound: false,
+        // условные таланты — считаны один раз при старте боя
+        dodgeChance, vsHeavyPenBonus, vsLightDamageBonus, closeDamageBonus, closeAccuracyBonus, hasRammingUlt,
+        // отслеживание "недавнего сближения" для условных бонусов на сближение:
+        // distanceAtLastAdvance хранит дистанцию сразу ПОСЛЕ последнего своего
+        // сближения; бонус жив, пока текущая дистанция не стала БОЛЬШЕ этого значения
+        distanceAtLastAdvance: null
       },
       npc: {
         name: npc.name,
@@ -41,11 +61,21 @@ const BattleEngine = (() => {
         ap: npc.apPool,
         maxAp: npc.apPool,
         defending: false,
-        firedThisRound: false
+        firedThisRound: false,
+        dodgeChance: 0, vsHeavyPenBonus: 0, vsLightDamageBonus: 0, closeDamageBonus: 0, closeAccuracyBonus: 0, hasRammingUlt: false,
+        distanceAtLastAdvance: null
       },
       isOver: false,
       winner: null
     };
+  }
+
+  /** Суммирует бонус условных эффектов с данным stat и tag (используется
+   *  для сборки "против класса" и "при сближении" бонусов при старте боя) */
+  function sumConditionalStat(effects, statName, tag) {
+    return effects
+      .filter(e => e.node.stat === statName && e.node.tag === tag)
+      .reduce((sum, e) => sum + e.node.amount * e.totalRanks, 0);
   }
 
   /** Профиль дистанции по классу: тяжёлый силён вблизи, ПТ силён на
@@ -84,10 +114,22 @@ const BattleEngine = (() => {
     return fighter.ap >= ACTION_COSTS[actionKey];
   }
 
+  /** Активен ли у бойца бонус "при сближении" прямо сейчас: помним дистанцию
+   *  сразу после его последнего сближения, бонус жив пока текущая дистанция
+   *  не стала больше (см. правило сохранения бонуса при обсуждении). */
+  function hasCloseRangeBonus(fighter, currentDistance) {
+    return fighter.distanceAtLastAdvance !== null && currentDistance <= fighter.distanceAtLastAdvance;
+  }
+
   /** Резолвит выстрел атакующего по цели. Возвращает {hit, damage, log} */
   function resolveFire(attacker, target, distance) {
     const profile = distanceProfileFor(attacker.tankClass)[distance];
-    const effectiveAccuracy = Math.min(100, attacker.stats.accuracy * profile.accuracyMult);
+    const closeBonusActive = hasCloseRangeBonus(attacker, distance);
+
+    let effectiveAccuracy = attacker.stats.accuracy * profile.accuracyMult;
+    if (closeBonusActive) effectiveAccuracy += (attacker.closeAccuracyBonus || 0);
+    effectiveAccuracy = Math.min(100, effectiveAccuracy);
+
     const roll = Math.random() * 100;
     const hit = roll <= effectiveAccuracy;
 
@@ -95,7 +137,16 @@ const BattleEngine = (() => {
       return { hit: false, damage: 0, text: `${attacker.name} промахивается!` };
     }
 
-    const effectivePen = attacker.stats.pen * profile.penMult;
+    // Уклонение (dodge) цели — шанс полностью избежать урона даже при
+    // подтверждённом попадании (проверяется до пробития, это отдельный
+    // защитный механизм, не связанный с бронёй).
+    if (target.dodgeChance > 0 && Math.random() * 100 < target.dodgeChance) {
+      return { hit: true, damage: 0, text: `${target.name} уклоняется от удара!` };
+    }
+
+    let effectivePen = attacker.stats.pen * profile.penMult;
+    if (target.tankClass === 'heavy') effectivePen += (attacker.vsHeavyPenBonus || 0);
+
     const penChance = penetrationChance(effectivePen, target.stats.armor);
     const penRoll = Math.random();
     const penetrates = penRoll <= penChance;
@@ -104,6 +155,11 @@ const BattleEngine = (() => {
     }
 
     let damage = attacker.stats.damage * profile.damageMult;
+    if (target.tankClass === 'medium' || target.tankClass === 'td') {
+      damage += (attacker.vsLightDamageBonus || 0);
+    }
+    if (closeBonusActive) damage += (attacker.closeDamageBonus || 0);
+    if (attacker.hasRammingUlt && closeBonusActive) damage *= 2; // ×2 урон при сближении (ульта)
     if (target.defending) damage *= 0.5; // защита снижает получаемый урон вдвое (прототип)
     damage = Math.round(damage);
 
@@ -129,6 +185,7 @@ const BattleEngine = (() => {
 
     if (action === 'advance') {
       state.distance = Math.max(DISTANCE_ZONES.MIN, state.distance - 1);
+      fighter.distanceAtLastAdvance = state.distance;
       state.log.push(`${fighter.name} сближается. Дистанция: ${state.distance}.`);
       return { ok: true };
     }
@@ -136,6 +193,14 @@ const BattleEngine = (() => {
     if (action === 'retreat') {
       state.distance = Math.min(DISTANCE_ZONES.MAX, state.distance + 1);
       state.log.push(`${fighter.name} отступает. Дистанция: ${state.distance}.`);
+      // если дистанция выросла больше той, что была сразу после сближения
+      // (противник успел отойти дальше) — бонус за сближение сгорает у ОБОИХ,
+      // потому что дистанция больше не "близкая" ни для кого из них
+      [state.player, state.npc].forEach(f => {
+        if (f.distanceAtLastAdvance !== null && state.distance > f.distanceAtLastAdvance) {
+          f.distanceAtLastAdvance = null;
+        }
+      });
       return { ok: true };
     }
 
@@ -145,11 +210,25 @@ const BattleEngine = (() => {
       state.log.push(result.text);
       if (result.hit && result.damage > 0) {
         opponent.hp = Math.max(0, opponent.hp - result.damage);
+        checkImmediateDefeat(state);
       }
       return { ok: true, result };
     }
 
     return { ok: false, reason: 'Неизвестное действие' };
+  }
+
+  /** Проверяет поражение сразу после урона — бой не должен ждать конца
+   *  раунда, если противник уже уничтожен этим же выстрелом. */
+  function checkImmediateDefeat(state) {
+    if (state.isOver) return;
+    if (state.player.hp <= 0 && state.npc.hp <= 0) {
+      state.isOver = true; state.winner = 'draw';
+    } else if (state.npc.hp <= 0) {
+      state.isOver = true; state.winner = 'player';
+    } else if (state.player.hp <= 0) {
+      state.isOver = true; state.winner = 'npc';
+    }
   }
 
   /** Очень простой ИИ для NPC — прототип поведения:

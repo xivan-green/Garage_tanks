@@ -76,6 +76,14 @@
   .ap-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--bg-panel-raised); border: 1px solid var(--line-etch); }
   .ap-dot.filled { background: var(--brass); border-color: var(--brass-bright); box-shadow: 0 0 5px rgba(201,162,39,0.5); }
 
+  .active-buffs { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  .buff-chip {
+    font-size: 8.5px; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px;
+    background: rgba(240,200,64,0.18); color: var(--brass-bright);
+    border: 1px solid rgba(240,200,64,0.4);
+  }
+
   /* ===== FIELD: top-down battle view ===== */
   .field-wrap {
     flex-shrink: 0;
@@ -293,6 +301,11 @@
     text-transform: uppercase; letter-spacing: 0.03em; border-radius: 8px;
   }
   .end-turn-btn:disabled { opacity: 0.4; }
+  .exit-battle-btn {
+    width: 100%; margin-top: 6px; padding: 8px;
+    background: transparent; border: 1px solid var(--line-etch); color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  }
 
   .end-battle-overlay {
     position: fixed; inset: 0; z-index: 50;
@@ -327,6 +340,7 @@
       <div class="hp-bar-track"><div class="hp-bar-fill" id="playerHpFill"></div></div>
       <div class="hp-text" id="playerHpText">— / —</div>
       <div class="ap-dots" id="playerApDots"></div>
+      <div class="active-buffs" id="playerBuffs"></div>
     </div>
     <div class="fighter-hud npc">
       <div class="fighter-name" id="npcName">—</div>
@@ -376,6 +390,7 @@
       </button>
     </div>
     <button class="end-turn-btn" id="btnEndTurn" onclick="endPlayerTurn()">Закончить ход ▸</button>
+    <button class="exit-battle-btn" onclick="exitBattle()">Выйти из боя</button>
   </div>
 
 </div>

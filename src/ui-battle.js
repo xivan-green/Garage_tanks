@@ -91,6 +91,7 @@
 
     renderApDots('playerApDots', state.player);
     renderApDots('npcApDots', state.npc);
+    renderActiveBuffs();
 
     byId('playerTokenLabel').textContent = state.player.name;
     byId('npcTokenLabel').textContent = state.npc.name;
@@ -104,6 +105,28 @@
 
     byId('roundNum').textContent = state.round;
     byId('distanceValue').textContent = state.distance;
+  }
+
+  /** Показывает игроку короткие "чипы" активных условных талантов — что
+   *  у него вообще вложено (постоянные: против класса, dodge, ульта) и
+   *  горит ли прямо сейчас бонус сближения. Это на случай, когда игрок
+   *  не помнит, что вкладывал в гараже, и хочет свериться прямо в бою. */
+  function renderActiveBuffs() {
+    const container = byId('playerBuffs');
+    const chips = [];
+    const p = state.player;
+
+    if (p.vsHeavyPenBonus > 0) chips.push(`+${p.vsHeavyPenBonus} проб. vs тяжёлых`);
+    if (p.vsLightDamageBonus > 0) chips.push(`+${p.vsLightDamageBonus} урона vs средних/ПТ`);
+    if (p.dodgeChance > 0) chips.push(`${p.dodgeChance}% уклонение`);
+    if (p.hasRammingUlt) chips.push(`★ ×2 урон при сближении`);
+
+    const closeBonusActive = p.distanceAtLastAdvance !== null && state.distance <= p.distanceAtLastAdvance;
+    if (closeBonusActive && (p.closeDamageBonus > 0 || p.closeAccuracyBonus > 0)) {
+      chips.push(`⚡ бонус сближения активен`);
+    }
+
+    container.innerHTML = chips.map(c => `<span class="buff-chip">${c}</span>`).join('');
   }
 
   function hpColor(pct) {
@@ -134,15 +157,27 @@
   }
 
   /** Показывает игроку оценочный шанс попадания И пробития на кнопке
-   *  "Огонь", с учётом текущей дистанции — чтобы решение стрелять или
-   *  сближаться было осознанным, а не наугад. */
+   *  "Огонь", с учётом текущей дистанции и активных условных бонусов —
+   *  чтобы цифра на кнопке честно совпадала с тем, что реально считает
+   *  движок при выстреле (а не только пассивные статы). */
   function renderFireChanceHint() {
     const profile = BattleEngine.distanceProfileFor(state.player.tankClass)[state.distance];
-    const effAccuracy = Math.min(100, state.player.stats.accuracy * profile.accuracyMult);
-    const effPen = state.player.stats.pen * profile.penMult;
+    const closeBonusActive = state.player.distanceAtLastAdvance !== null &&
+      state.distance <= state.player.distanceAtLastAdvance;
+
+    let effAccuracy = state.player.stats.accuracy * profile.accuracyMult;
+    if (closeBonusActive) effAccuracy += (state.player.closeAccuracyBonus || 0);
+    effAccuracy = Math.min(100, effAccuracy);
+
+    let effPen = state.player.stats.pen * profile.penMult;
+    if (state.npc.tankClass === 'heavy') effPen += (state.player.vsHeavyPenBonus || 0);
     const penChance = BattleEngine.penetrationChance(effPen, state.npc.stats.armor) * 100;
-    byId('fireChanceLabel').textContent =
-      `${effAccuracy.toFixed(0)}% попасть · ${penChance.toFixed(0)}% пробить`;
+
+    let hint = `${effAccuracy.toFixed(0)}% попасть · ${penChance.toFixed(0)}% пробить`;
+    if (closeBonusActive && (state.player.closeDamageBonus || state.player.hasRammingUlt)) {
+      hint += ' · бонус сближения';
+    }
+    byId('fireChanceLabel').textContent = hint;
   }
 
   function pushLog(text, type) {
@@ -320,8 +355,14 @@
     pushLog(`Раунд ${state.round} начинается.`, 'system');
   }
 
+  function exitBattle() {
+    if (!confirm('Выйти из боя без завершения? Прогресс боя (не таланты) будет потерян.')) return;
+    window.location.href = 'garage.html';
+  }
+
   window.handleAction = handleAction;
   window.endPlayerTurn = endPlayerTurn;
+  window.exitBattle = exitBattle;
 
   renderZoneMarkers();
   positionTokens();
