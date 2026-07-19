@@ -5,6 +5,7 @@
 // ============================================================
 
 (() => {
+  Persistence.loadProgress(); // подтягиваем прогресс дерева талантов из гаража
   const tank = TANKS.e100; // прототип: всегда E-100 игрока
   const state = BattleEngine.createBattleState(tank, NPC_OPPONENT);
   let awaitingNpc = false;
@@ -58,8 +59,10 @@
   function positionTokens() {
     // closeness: 0 = дальняя дистанция (max), 1 = вплотную (0)
     const closeness = (DISTANCE_ZONES.MAX - state.distance) / DISTANCE_ZONES.MAX;
-    // при closeness=0 (далеко) токены у краёв поля; при closeness=1 (вплотную) — почти в центре
-    const spread = 0.42 * (1 - closeness); // расстояние от центра, схлопывается к 0 при сближении
+    // при closeness=0 (далеко) токены у краёв поля; при closeness=1 (вплотную) — сближаются,
+    // но minSpread не даёт им слиться в одну точку — сохраняется небольшой зазор
+    const minSpread = 0.06;
+    const spread = minSpread + (0.42 - minSpread) * (1 - closeness);
     const playerPct = 8 + (0.5 - spread) * 84;
     const npcPct = 8 + (0.5 + spread) * 84;
 
@@ -126,6 +129,20 @@
     byId('btnRetreat').disabled = locked || !BattleEngine.canAfford(state.player, 'retreat') || state.distance === DISTANCE_ZONES.MAX || state.player.firedThisRound;
     byId('btnDefend').disabled = locked || !BattleEngine.canAfford(state.player, 'defend');
     byId('btnEndTurn').disabled = locked;
+
+    renderFireChanceHint();
+  }
+
+  /** Показывает игроку оценочный шанс попадания И пробития на кнопке
+   *  "Огонь", с учётом текущей дистанции — чтобы решение стрелять или
+   *  сближаться было осознанным, а не наугад. */
+  function renderFireChanceHint() {
+    const profile = BattleEngine.distanceProfileFor(state.player.tankClass)[state.distance];
+    const effAccuracy = Math.min(100, state.player.stats.accuracy * profile.accuracyMult);
+    const effPen = state.player.stats.pen * profile.penMult;
+    const penChance = BattleEngine.penetrationChance(effPen, state.npc.stats.armor) * 100;
+    byId('fireChanceLabel').textContent =
+      `${effAccuracy.toFixed(0)}% попасть · ${penChance.toFixed(0)}% пробить`;
   }
 
   function pushLog(text, type) {

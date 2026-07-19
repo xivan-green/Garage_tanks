@@ -269,6 +269,7 @@
     touchedNodes.forEach(refreshNodeRow);
     renderStats();
     renderApplyBar();
+    Persistence.saveProgress();
   }
 
   function resetTree() {
@@ -278,6 +279,7 @@
     refreshAllNodeRows();
     renderStats();
     renderApplyBar();
+    Persistence.saveProgress();
   }
 
   function toggleDevMode() {
@@ -285,6 +287,7 @@
     renderHeader();
     refreshAllNodeRows();
     renderStats();
+    Persistence.saveProgress();
   }
 
   window.cancelPending = cancelPending;
@@ -358,6 +361,7 @@
     }, { passive: false });
   }
 
+  Persistence.loadProgress();
   renderHeader();
   renderTree();
   renderStats();

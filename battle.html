@@ -279,7 +279,7 @@
     text-transform: uppercase;
   }
   .action-btn .action-icon { font-size: 20px; }
-  .action-btn .action-cost { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--brass); }
+  .action-btn .action-cost { font-family: 'JetBrains Mono', monospace; font-size: 8px; color: var(--brass); text-align: center; line-height: 1.3; }
   .action-btn:disabled { opacity: 0.35; }
   .action-btn.fire:not(:disabled):active { background: var(--rust); border-color: var(--rust-bright); }
   .action-btn.advance:not(:disabled):active { background: var(--field-green); }
@@ -363,7 +363,7 @@
   <div class="actions-panel">
     <div class="actions-grid">
       <button class="action-btn fire" id="btnFire" onclick="handleAction('fire')">
-        <span class="action-icon">💥</span><span>Огонь</span><span class="action-cost">2 AP</span>
+        <span class="action-icon">💥</span><span>Огонь</span><span class="action-cost" id="fireChanceLabel">2 AP</span>
       </button>
       <button class="action-btn advance" id="btnAdvance" onclick="handleAction('advance')">
         <span class="action-icon">➡️</span><span>Ближе</span><span class="action-cost">2 AP</span>
@@ -389,6 +389,7 @@
 
 <script src="src/data.js"></script>
 <script src="src/engine.js"></script>
+<script src="src/persistence.js"></script>
 <script src="src/battle-data.js"></script>
 <script src="src/battle-engine.js"></script>
 <script src="src/ui-battle.js"></script>
