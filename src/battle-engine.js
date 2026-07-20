@@ -30,6 +30,7 @@ const BattleEngine = (() => {
     const closeDamageBonus = sumConditionalStat(conditionalEffects, 'damage', 'aggro');
     const closeAccuracyBonus = sumConditionalStat(conditionalEffects, 'accuracy', 'dancer');
     const hasRammingUlt = conditionalEffects.some(e => e.node.id === 'atk_ult');
+    const counterDamage = sumConditionalStat(conditionalEffects, 'counterDamage', 'punish');
 
     return {
       distance: DISTANCE_ZONES.START,
@@ -46,7 +47,7 @@ const BattleEngine = (() => {
         defending: false,
         firedThisRound: false,
         // условные таланты — считаны один раз при старте боя
-        dodgeChance, vsHeavyPenBonus, vsLightDamageBonus, closeDamageBonus, closeAccuracyBonus, hasRammingUlt,
+        dodgeChance, vsHeavyPenBonus, vsLightDamageBonus, closeDamageBonus, closeAccuracyBonus, hasRammingUlt, counterDamage,
         // отслеживание "недавнего сближения" для условных бонусов на сближение:
         // distanceAtLastAdvance хранит дистанцию сразу ПОСЛЕ последнего своего
         // сближения; бонус жив, пока текущая дистанция не стала БОЛЬШЕ этого значения
@@ -62,7 +63,7 @@ const BattleEngine = (() => {
         maxAp: npc.apPool,
         defending: false,
         firedThisRound: false,
-        dodgeChance: 0, vsHeavyPenBonus: 0, vsLightDamageBonus: 0, closeDamageBonus: 0, closeAccuracyBonus: 0, hasRammingUlt: false,
+        dodgeChance: 0, vsHeavyPenBonus: 0, vsLightDamageBonus: 0, closeDamageBonus: 0, closeAccuracyBonus: 0, hasRammingUlt: false, counterDamage: 0,
         distanceAtLastAdvance: null
       },
       isOver: false,
@@ -84,6 +85,7 @@ const BattleEngine = (() => {
   function distanceProfileFor(tankClass) {
     if (tankClass === 'heavy') return HEAVY_DISTANCE_PROFILE;
     if (tankClass === 'td') return TD_DISTANCE_PROFILE;
+    if (tankClass === 'medium') return MEDIUM_DISTANCE_PROFILE;
     const flat = {};
     for (let z = DISTANCE_ZONES.MIN; z <= DISTANCE_ZONES.MAX; z++) {
       flat[z] = { damageMult: 1, accuracyMult: 1, penMult: 1 };
@@ -163,7 +165,17 @@ const BattleEngine = (() => {
     if (target.defending) damage *= 0.5; // защита снижает получаемый урон вдвое (прототип)
     damage = Math.round(damage);
 
-    return { hit: true, damage, text: `${attacker.name} пробивает и наносит ${damage} урона!` };
+    let counterText = '';
+    // Контратака: если цель была в защитной стойке И реально пробита этим
+    // выстрелом (не просто попадание), она отвечает фиксированным уроном.
+    // Логично только для пробитых попаданий — иначе "ответ" на промах или
+    // отскок не имел бы смысла (отвечать нечем, удар не прошёл).
+    if (target.defending && target.counterDamage > 0) {
+      attacker.hp = Math.max(0, attacker.hp - target.counterDamage);
+      counterText = ` ${target.name} отвечает контратакой на ${target.counterDamage} урона!`;
+    }
+
+    return { hit: true, damage, text: `${attacker.name} пробивает и наносит ${damage} урона!${counterText}`, counterDamage: target.defending && target.counterDamage > 0 ? target.counterDamage : 0 };
   }
 
   /** Применяет действие одной стороны. action: 'fire' | 'advance' | 'retreat' | 'defend' */
@@ -210,6 +222,8 @@ const BattleEngine = (() => {
       state.log.push(result.text);
       if (result.hit && result.damage > 0) {
         opponent.hp = Math.max(0, opponent.hp - result.damage);
+      }
+      if (result.counterDamage > 0 || (result.hit && result.damage > 0)) {
         checkImmediateDefeat(state);
       }
       return { ok: true, result };
@@ -242,12 +256,31 @@ const BattleEngine = (() => {
     return Math.min(0.35, advantage * 0.5);
   }
 
-  /** Очень простой ИИ для NPC — прототип поведения:
-   *  стреляет, если хватает AP и дистанция <= 2, иначе сближается. */
+  /** "Идеальная" зона дистанции по классу — куда ИИ будет стремиться,
+   *  если сейчас не в ней. Для heavy/td совпадает с их профилем силы,
+   *  для medium — центр его свит-спота (между зонами 2 и 3). */
+  const IDEAL_ZONE_BY_CLASS = { heavy: 0, td: 4, medium: 2.5 };
+
+  /** ИИ для NPC: держит выгодную для своего класса дистанцию, а не только
+   *  сближается — если уже в идеальной зоне (или близко), предпочитает
+   *  стрелять; если далеко от неё, двигается в нужную сторону. */
   function decideNpcAction(state) {
     const npc = state.npc;
-    if (state.distance <= 2 && canAfford(npc, 'fire')) return 'fire';
-    if (canAfford(npc, 'advance')) return 'advance';
+    const idealZone = IDEAL_ZONE_BY_CLASS[npc.tankClass] ?? 2;
+    const distFromIdeal = state.distance - idealZone;
+
+    // уже в приемлемой близости от своей зоны (в пределах 0.5) — стреляем,
+    // если можем; на самом идеальном месте это и есть основное поведение
+    if (Math.abs(distFromIdeal) <= 0.5 && canAfford(npc, 'fire')) return 'fire';
+
+    // не в своей зоне — двигаемся в нужную сторону, если это не запрещено
+    // (после выстрела в этом раунде отступать нельзя — общее правило для всех)
+    if (distFromIdeal > 0.5 && canAfford(npc, 'advance')) return 'advance';
+    if (distFromIdeal < -0.5 && canAfford(npc, 'retreat') && !npc.firedThisRound) return 'retreat';
+
+    // не можем сдвинуться туда, куда хотели (либо упёрлись в правило, либо не
+    // хватает AP) — стреляем с текущей позиции, если можем, иначе защищаемся
+    if (canAfford(npc, 'fire')) return 'fire';
     if (canAfford(npc, 'defend')) return 'defend';
     return null;
   }

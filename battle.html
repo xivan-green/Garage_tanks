@@ -398,7 +398,8 @@
 <div class="end-battle-overlay" id="endOverlay">
   <div class="end-title" id="endTitle">—</div>
   <div class="end-subtitle" id="endSubtitle">—</div>
-  <button class="end-btn" onclick="location.reload()">Новый бой</button>
+  <button class="end-btn" id="btnNextOpponent" onclick="fightNextOpponent()" style="display:none;">Следующий противник ▸</button>
+  <button class="end-btn end-btn-secondary" onclick="location.reload()">Новый бой (сначала)</button>
   <button class="end-btn end-btn-secondary" onclick="window.location.href='garage.html'">← В гараж</button>
 </div>
 

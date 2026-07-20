@@ -7,7 +7,8 @@
 (() => {
   Persistence.loadProgress(); // подтягиваем прогресс дерева талантов из гаража
   const tank = TANKS.e100; // прототип: всегда E-100 игрока
-  const state = BattleEngine.createBattleState(tank, NPC_OPPONENT);
+  let ladderTier = 0; // 0 = первый противник; растёт с каждой победой
+  let state = BattleEngine.createBattleState(tank, generateLadderOpponent(ladderTier));
   let awaitingNpc = false;
 
   const $ = (sel) => document.querySelector(sel);
@@ -154,6 +155,28 @@
     byId('btnEndTurn').disabled = locked;
 
     renderFireChanceHint();
+    scheduleAutoEndTurn(locked);
+  }
+
+  let autoEndTimer = null;
+
+  /** Если у игрока не осталось ни одного доступного действия (не может
+   *  позволить себе даже самое дешёвое — защиту), автоматически завершает
+   *  ход через 1 секунду — чтобы не заставлять лишний раз тапать "Закончить
+   *  ход" в ситуации, где выбора всё равно уже нет. */
+  function scheduleAutoEndTurn(locked) {
+    if (autoEndTimer) { clearTimeout(autoEndTimer); autoEndTimer = null; }
+    if (locked) return;
+
+    const noActionsLeft = byId('btnFire').disabled && byId('btnAdvance').disabled &&
+      byId('btnRetreat').disabled && byId('btnDefend').disabled;
+    if (!noActionsLeft) return;
+
+    pushLog('Очки хода закончились — ход завершится автоматически…', 'system');
+    autoEndTimer = setTimeout(() => {
+      autoEndTimer = null;
+      endPlayerTurn();
+    }, 1000);
   }
 
   /** Показывает игроку оценочный шанс попадания И пробития на кнопке
@@ -274,20 +297,45 @@
     const overlay = byId('endOverlay');
     const title = byId('endTitle');
     const subtitle = byId('endSubtitle');
+    const nextBtn = byId('btnNextOpponent');
     if (state.winner === 'player') {
       title.textContent = 'Победа';
       title.className = 'end-title win';
-      subtitle.textContent = `${NPC_OPPONENT.name} уничтожен за ${state.round} раундов.`;
+      subtitle.textContent = `${state.npc.name} уничтожен за ${state.round} раундов. Ваше HP: ${state.player.hp}/${state.player.maxHp}.`;
+      nextBtn.style.display = 'block';
     } else if (state.winner === 'npc') {
       title.textContent = 'Поражение';
       title.className = 'end-title lose';
-      subtitle.textContent = `${state.player.name} подбит.`;
+      subtitle.textContent = `${state.player.name} подбит на ступени ${ladderTier + 1}.`;
+      nextBtn.style.display = 'none';
     } else {
       title.textContent = 'Ничья';
       title.className = 'end-title';
       subtitle.textContent = 'Оба танка выведены из строя.';
+      nextBtn.style.display = 'none';
     }
     overlay.classList.add('visible');
+  }
+
+  /** Тестовый режим "лесенки": после победы генерирует следующего
+   *  противника случайного класса, заметно сильнее (см. LADDER_SCALING_PER_TIER),
+   *  HP игрока переносится как есть — повреждения не восстанавливаются. */
+  function fightNextOpponent() {
+    if (state.winner !== 'player') return;
+    ladderTier += 1;
+    const carriedOverHp = state.player.hp;
+    const carriedOverAp = state.player.ap; // на всякий случай, хотя обычно 0 после победы
+    state = BattleEngine.createBattleState(tank, generateLadderOpponent(ladderTier));
+    state.player.hp = Math.min(carriedOverHp, state.player.maxHp);
+
+    byId('endOverlay').classList.remove('visible');
+    awaitingNpc = false;
+    playerInBonusTurn = false;
+    byId('battleLog').innerHTML = '';
+    positionTokens();
+    renderHud();
+    renderButtons();
+    pushLog(`Ступень ${ladderTier + 1}: против вас ${state.npc.name} (${state.npc.className}).`, 'system');
   }
 
   function handleAction(action) {
@@ -438,6 +486,7 @@
   window.handleAction = handleAction;
   window.endPlayerTurn = endPlayerTurn;
   window.exitBattle = exitBattle;
+  window.fightNextOpponent = fightNextOpponent;
 
   renderZoneMarkers();
   positionTokens();
