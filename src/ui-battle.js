@@ -264,6 +264,13 @@
 
   function checkBattleEnd() {
     if (!state.isOver) return false;
+    // задержка, чтобы игрок успел увидеть эффект выстрела/урона перед тем,
+    // как экран победы/поражения перекроет поле боя
+    setTimeout(showEndOverlay, 1500);
+    return true;
+  }
+
+  function showEndOverlay() {
     const overlay = byId('endOverlay');
     const title = byId('endTitle');
     const subtitle = byId('endSubtitle');
@@ -281,7 +288,6 @@
       subtitle.textContent = 'Оба танка выведены из строя.';
     }
     overlay.classList.add('visible');
-    return true;
   }
 
   function handleAction(action) {
@@ -303,12 +309,22 @@
   }
 
   /** Игрок явно завершает свой ход — тогда действует NPC (тратит весь
-   *  свой доступный AP через простой ИИ), затем раунд завершается. */
+   *  свой доступный AP через простой ИИ), затем раунд завершается.
+   *  Исключение: если это был бонусный внеочередной ход от скорости —
+   *  NPC уже отходил в этом раунде, сразу переходим к завершению раунда. */
   function endPlayerTurn() {
     if (state.isOver || awaitingNpc) return;
     awaitingNpc = true;
     byId('btnEndTurn').disabled = true;
     setDisabledAllActionButtons(true);
+
+    if (playerInBonusTurn) {
+      playerInBonusTurn = false;
+      pushLog(`${state.player.name} завершает внеочередной ход.`, 'system');
+      setTimeout(finishRound, 400);
+      return;
+    }
+
     pushLog(`${state.player.name} завершает ход.`, 'system');
     setTimeout(runNpcTurn, 400);
   }
@@ -340,6 +356,64 @@
       return;
     }
 
+    resolveExtraTurns();
+  }
+
+  /** Перед завершением раунда проверяем экстра-ход от скорости — сначала
+   *  у NPC (если он быстрее игрока, может получить ещё одно действие),
+   *  затем у игрока (если он быстрее NPC). При срабатывании начисляется
+   *  AP и даётся ещё один мини-ход соответствующей стороне. */
+  let playerInBonusTurn = false;
+
+  function resolveExtraTurns() {
+    const npcRoll = BattleEngine.rollExtraTurn(state, 'npc');
+    if (npcRoll.granted) {
+      pushLog(`— Скорость даёт ${state.npc.name} внеочередной ход —`, 'system');
+      renderHud();
+      setTimeout(() => runNpcExtraAction(), 500);
+      return;
+    }
+
+    const playerRoll = BattleEngine.rollExtraTurn(state, 'player');
+    if (playerRoll.granted) {
+      pushLog(`— Скорость даёт вам внеочередной ход —`, 'system');
+      playerInBonusTurn = true;
+      awaitingNpc = false;
+      setDisabledAllActionButtons(false);
+      renderHud();
+      renderButtons();
+      return; // игрок сам использует бонусный AP кнопками, затем снова endPlayerTurn
+    }
+
+    finishRound();
+  }
+
+  /** NPC использует свой внеочередной AP (обычно на выстрел, если может) */
+  function runNpcExtraAction() {
+    const npcAction = BattleEngine.decideNpcAction(state);
+    if (npcAction) {
+      const prevLogLen = state.log.length;
+      const res = BattleEngine.applyAction(state, 'npc', npcAction);
+      if (res.ok) {
+        flushNewLogLines(prevLogLen);
+        if (res.result) playFireEffect('npc', res.result);
+        positionTokens();
+        renderHud();
+      }
+    }
+    if (checkBattleEnd()) { awaitingNpc = false; return; }
+
+    const playerRoll = BattleEngine.rollExtraTurn(state, 'player');
+    if (playerRoll.granted) {
+      pushLog(`— Скорость даёт вам внеочередной ход —`, 'system');
+      playerInBonusTurn = true;
+      awaitingNpc = false;
+      setDisabledAllActionButtons(false);
+      renderHud();
+      renderButtons();
+      return;
+    }
+
     finishRound();
   }
 
@@ -347,6 +421,7 @@
     pushLog(`— Раунд ${state.round} завершён —`, 'system');
     BattleEngine.endRound(state);
     awaitingNpc = false;
+    playerInBonusTurn = false;
     setDisabledAllActionButtons(false);
     byId('btnEndTurn').disabled = false;
     renderHud();

@@ -231,6 +231,17 @@ const BattleEngine = (() => {
     }
   }
 
+  /** Шанс на дополнительное действие вне очереди от превосходства в
+   *  скорости — та же идея, что и в penetrationChance (соотношение, а не
+   *  жёсткие числа конкретных танков), но здесь бонус получает ТОЛЬКО
+   *  более быстрая сторона, а при равной скорости шанса нет вообще
+   *  (в отличие от пробития, где всегда есть минимум 5%). */
+  function extraTurnChance(mySpeed, oppSpeed) {
+    if (mySpeed <= oppSpeed) return 0;
+    const advantage = (mySpeed - oppSpeed) / oppSpeed;
+    return Math.min(0.35, advantage * 0.5);
+  }
+
   /** Очень простой ИИ для NPC — прототип поведения:
    *  стреляет, если хватает AP и дистанция <= 2, иначе сближается. */
   function decideNpcAction(state) {
@@ -239,6 +250,24 @@ const BattleEngine = (() => {
     if (canAfford(npc, 'advance')) return 'advance';
     if (canAfford(npc, 'defend')) return 'defend';
     return null;
+  }
+
+  /** Проверяет для одной стороны, срабатывает ли экстра-ход от скорости.
+   *  Если да — начисляет 2 AP (хватает на одно действие) сверх обычного
+   *  запаса, не дожидаясь начала следующего раунда. Вызывается один раз
+   *  за раунд для каждой стороны (UI решает порядок вызова). */
+  function rollExtraTurn(state, side) {
+    const fighter = state[side];
+    const opponent = side === 'player' ? state.npc : state.player;
+    const chance = extraTurnChance(fighter.stats.speed, opponent.stats.speed);
+    if (chance <= 0) return { granted: false, chance };
+    const roll = Math.random();
+    const granted = roll < chance;
+    if (granted) {
+      fighter.ap += 2;
+      state.log.push(`${fighter.name} получает внеочередное действие благодаря скорости!`);
+    }
+    return { granted, chance };
   }
 
   /** Завершает раунд: сброс AP, снятие защитной стойки, проверка победы */
@@ -261,6 +290,7 @@ const BattleEngine = (() => {
 
   return {
     createBattleState, distanceProfileFor, canAfford, resolveFire,
-    applyAction, decideNpcAction, endRound, penetrationChance
+    applyAction, decideNpcAction, endRound, penetrationChance,
+    extraTurnChance, rollExtraTurn
   };
 })();
