@@ -483,6 +483,15 @@
     window.location.href = 'garage.html';
   }
 
+  /** Показывает актуальную цену действий под класс игрока — теперь цены
+   *  разные по классам (heavy: дешёвое сближение, td: дорогое отступление
+   *  вместе с выстрелом), так что статичный "2 AP" в разметке был бы враньём. */
+  function renderActionCosts() {
+    byId('advanceCostLabel').textContent = `${BattleEngine.costFor(state.player.tankClass, 'advance')} AP`;
+    byId('retreatCostLabel').textContent = `${BattleEngine.costFor(state.player.tankClass, 'retreat')} AP`;
+    byId('defendCostLabel').textContent = `${BattleEngine.costFor(state.player.tankClass, 'defend')} AP`;
+  }
+
   window.handleAction = handleAction;
   window.endPlayerTurn = endPlayerTurn;
   window.exitBattle = exitBattle;
@@ -492,5 +501,6 @@
   positionTokens();
   renderHud();
   renderButtons();
+  renderActionCosts();
   pushLog(`Бой начался. ${state.player.name} против ${state.npc.name}.`, 'system');
 })();

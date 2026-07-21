@@ -112,8 +112,16 @@ const BattleEngine = (() => {
     return Math.max(0.05, Math.min(0.95, chance)); // всегда оставляем 5-95%, не намертво 0/100
   }
 
+  /** Возвращает цену действия для конкретного класса техники — разные
+   *  классы платят по-разному за одно и то же действие (см. ACTION_COSTS_BY_CLASS
+   *  в battle-data.js). Fallback на medium, если класс не найден. */
+  function costFor(tankClass, actionKey) {
+    const table = ACTION_COSTS_BY_CLASS[tankClass] || ACTION_COSTS_BY_CLASS.medium;
+    return table[actionKey];
+  }
+
   function canAfford(fighter, actionKey) {
-    return fighter.ap >= ACTION_COSTS[actionKey];
+    return fighter.ap >= costFor(fighter.tankClass, actionKey);
   }
 
   /** Активен ли у бойца бонус "при сближении" прямо сейчас: помним дистанцию
@@ -187,7 +195,7 @@ const BattleEngine = (() => {
       return { ok: false, reason: 'Нельзя отступить в том же раунде, где уже стрелял' };
     }
 
-    fighter.ap -= ACTION_COSTS[action];
+    fighter.ap -= costFor(fighter.tankClass, action);
 
     if (action === 'defend') {
       fighter.defending = true;
@@ -324,6 +332,6 @@ const BattleEngine = (() => {
   return {
     createBattleState, distanceProfileFor, canAfford, resolveFire,
     applyAction, decideNpcAction, endRound, penetrationChance,
-    extraTurnChance, rollExtraTurn
+    extraTurnChance, rollExtraTurn, costFor
   };
 })();
